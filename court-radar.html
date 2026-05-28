@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CourtRadar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500;600&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0a0a;
+  --surface:#141414;
+  --surface2:#1c1c1c;
+  --border:#222222;
+  --orange:#FF6B00;
+  --green:#00C853;
+  --white:#FFFFFF;
+  --muted:#666666;
+  --red:#FF3B30;
+  --header-h:58px;
+  --nav-h:64px;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--white);font-family:'Barlow',sans-serif}
+
+/* ── HEADER ── */
+#header{
+  position:fixed;top:0;left:0;right:0;height:var(--header-h);
+  background:rgba(10,10,10,0.88);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;z-index:1000;
+}
+#header .logo{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.35rem;letter-spacing:0.12em}
+#header .logo span{color:var(--orange)}
+.header-btns{display:flex;align-items:center;gap:8px}
+#search-btn,#profile-btn{
+  background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);cursor:pointer;
+  width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:1rem;transition:background 0.15s,border-color 0.15s;color:var(--white);
+}
+#search-btn:active,#profile-btn:active{background:rgba(255,255,255,0.1);border-color:rgba(255,107,0,0.4)}
+
+/* ── SEARCH BAR ── */
+#search-bar{
+  position:fixed;top:var(--header-h);left:0;right:0;z-index:998;
+  background:rgba(12,12,12,0.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  display:flex;align-items:center;gap:8px;padding:10px 16px;
+  transform:translateY(-110%);transition:transform 0.28s cubic-bezier(0.32,0.72,0,1);
+}
+#search-bar.open{transform:translateY(0)}
+#search-input{
+  flex:1;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:12px;
+  padding:11px 14px;color:var(--white);font-size:0.9rem;font-family:'Barlow',sans-serif;
+  outline:none;transition:border-color 0.2s;
+}
+#search-input:focus{border-color:var(--orange)}
+#search-go{
+  background:var(--orange);border:none;color:var(--white);padding:11px 18px;
+  border-radius:12px;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:0.9rem;cursor:pointer;white-space:nowrap;box-shadow:0 2px 12px rgba(255,107,0,0.3);
+}
+
+/* ── SCREENS ── */
+.screen{position:fixed;top:var(--header-h);left:0;right:0;bottom:var(--nav-h);display:none;overflow-y:auto;background:var(--bg)}
+.screen.active{display:block}
+#screen-map{overflow:hidden}
+
+/* ── MAP ── */
+#map{width:100%;height:100%}
+.leaflet-container{background:#0a0a0a}
+
+/* ── NO RUNS CARD ── */
+#no-runs-card{
+  position:fixed;top:calc(var(--header-h) + 10px);left:16px;right:16px;
+  background:rgba(20,20,20,0.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,0.06);border-radius:14px;
+  padding:12px 16px;z-index:899;pointer-events:none;
+  display:none;
+}
+#no-runs-card.visible{display:block}
+#no-runs-card .nrc-line1{font-size:0.82rem;color:#666;margin-bottom:2px}
+#no-runs-card .nrc-line2{font-size:0.82rem;color:#444}
+
+/* ── COURT MARKERS ── */
+.court-marker{
+  width:40px;height:40px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;cursor:pointer;position:relative;
+  transition:transform 0.15s,box-shadow 0.15s;
+  border:2px solid transparent;
+}
+.court-marker.inactive{
+  background:rgba(30,30,30,0.95);border-color:rgba(255,255,255,0.1);
+  box-shadow:0 2px 8px rgba(0,0,0,0.5);
+}
+.court-marker.active{
+  background:rgba(255,107,0,0.18);border-color:var(--orange);
+  box-shadow:0 0 0 4px rgba(255,107,0,0.18),0 4px 20px rgba(255,107,0,0.55);
+  transform:scale(1.12);
+}
+.court-marker .badge{
+  position:absolute;top:-5px;right:-5px;
+  color:var(--white);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:10px;
+  width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:1.5px solid var(--bg);
+}
+
+/* ── ACTIVE RUN CARD ── */
+#active-run-card{
+  display:none;position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + 10px);
+  background:linear-gradient(135deg,rgba(255,107,0,0.18) 0%,rgba(255,75,0,0.08) 100%);
+  border:1px solid rgba(255,107,0,0.45);border-radius:18px;
+  padding:14px 16px;z-index:900;cursor:pointer;
+  box-shadow:0 8px 32px rgba(255,107,0,0.2),0 2px 8px rgba(0,0,0,0.4);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+#active-run-card .arc-row{display:flex;align-items:center;gap:8px}
+#active-run-card .arc-dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;animation:pulse 2s infinite}
+#active-run-card .arc-label{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.85rem;letter-spacing:0.07em;color:var(--green)}
+#active-run-card .arc-detail{margin-left:auto;font-size:0.78rem;color:rgba(255,255,255,0.45)}
+#active-run-card .arc-court{font-family:'Barlow Condensed',sans-serif;font-size:1rem;font-weight:700;margin-top:6px;letter-spacing:0.02em;color:var(--white)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ── BOTTOM SHEET ── */
+#sheet-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1100;
+  display:none;opacity:0;transition:opacity 0.3s;
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+#sheet-overlay.visible{opacity:1}
+#bottom-sheet{
+  position:fixed;left:0;right:0;bottom:0;height:64%;
+  background:var(--surface);border-radius:24px 24px 0 0;
+  border-top:1px solid rgba(255,255,255,0.08);z-index:1200;
+  transform:translateY(100%);transition:transform 0.38s cubic-bezier(0.32,0.72,0,1);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#bottom-sheet.open{transform:translateY(0)}
+.sheet-handle{width:44px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px;margin:14px auto 0;flex-shrink:0}
+.sheet-body{flex:1;overflow-y:auto;padding:18px 16px 16px}
+.sheet-court-name{font-family:'Bebas Neue',sans-serif;font-size:2.1rem;letter-spacing:0.03em;line-height:1;color:var(--white)}
+.sheet-meta{display:flex;align-items:center;gap:12px;margin-top:6px;font-size:0.8rem;color:var(--muted)}
+.sheet-meta .live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+.sheet-run-info{
+  background:rgba(255,107,0,0.06);border-radius:14px;padding:14px;margin:14px 0 12px;
+  border:1px solid rgba(255,107,0,0.2);position:relative;
+}
+.sheet-run-info::before{
+  content:'';position:absolute;left:0;top:12px;bottom:12px;
+  width:3px;background:var(--orange);border-radius:0 2px 2px 0;
+}
+.sheet-run-info .sri-who{font-size:0.9rem;font-weight:600;color:var(--white)}
+.sheet-run-info .sri-detail{font-size:0.8rem;color:var(--muted);margin-top:3px}
+.sheet-run-info .sri-players{font-family:'Bebas Neue',sans-serif;font-size:2rem;font-weight:400;color:var(--orange);margin-top:6px;line-height:1}
+.sri-skill-badge{
+  display:inline-block;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:0.72rem;letter-spacing:0.06em;padding:3px 10px;border-radius:20px;
+  border:1px solid;margin-top:6px;
+}
+/* Court Info Section */
+.sheet-court-info{background:rgba(255,255,255,0.03);border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid rgba(255,255,255,0.06)}
+.sci-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.7rem;letter-spacing:0.1em;color:var(--muted);margin-bottom:10px;text-transform:uppercase}
+.sci-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sci-label{font-size:0.8rem;color:var(--muted)}
+.sci-stars{font-size:0.85rem}
+.sci-meta{font-size:0.74rem;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06)}
+.sheet-btns{display:flex;flex-direction:column;gap:10px;padding:0 16px 22px}
+.btn-primary{
+  width:100%;padding:17px;border-radius:16px;border:none;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.15rem;letter-spacing:0.07em;
+  cursor:pointer;transition:opacity 0.15s,transform 0.1s,box-shadow 0.15s;
+}
+.btn-primary:active{transform:scale(0.97);opacity:0.9}
+.btn-orange{background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);color:var(--white);box-shadow:0 4px 20px rgba(255,107,0,0.4)}
+.btn-red{background:linear-gradient(135deg,#FF4D4D 0%,#E81010 100%);color:var(--white);box-shadow:0 4px 16px rgba(255,59,48,0.35)}
+.btn-green{background:linear-gradient(135deg,#00E060 0%,#00A030 100%);color:var(--bg);box-shadow:0 4px 16px rgba(0,200,83,0.3)}
+.btn-secondary{
+  width:100%;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.7);font-size:0.88rem;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:0.04em;
+  cursor:pointer;transition:background 0.15s,border-color 0.15s;text-align:center;
+}
+.btn-secondary:active{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.2)}
+
+/* ── SLIDER OVERLAY ── */
+#slider-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:1400;
+  display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding-bottom:80px;
+}
+#slider-overlay.visible{display:flex}
+.slider-card{
+  background:var(--surface);border-radius:24px;padding:24px;
+  width:calc(100% - 32px);max-width:400px;
+  border:1px solid rgba(255,255,255,0.08);
+  box-shadow:0 8px 40px rgba(0,0,0,0.5);
+}
+.slider-card h3{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:1.8rem;margin-bottom:4px;letter-spacing:0.04em}
+.slider-card .slider-sub{font-size:0.83rem;color:var(--muted);margin-bottom:20px}
+.slider-section-label{font-size:0.68rem;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;margin-bottom:10px;text-transform:uppercase}
+/* Skill Selector */
+.skill-selector{display:flex;gap:8px;margin-bottom:20px}
+.skill-pill{
+  flex:1;padding:11px 4px;border-radius:12px;
+  border:1.5px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.03);color:var(--muted);
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:0.82rem;cursor:pointer;transition:all 0.2s;text-align:center;line-height:1.4;
+}
+.skill-pill[data-skill="Casual"].selected{border-color:var(--green);background:rgba(0,200,83,0.12);color:var(--green)}
+.skill-pill[data-skill="Intermediate"].selected{border-color:var(--orange);background:rgba(255,107,0,0.12);color:var(--orange)}
+.skill-pill[data-skill="Competitive"].selected{border-color:var(--red);background:rgba(255,59,48,0.12);color:var(--red)}
+.slider-row{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.slider-row input[type=range]{flex:1;accent-color:var(--orange)}
+.slider-count{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:2.2rem;color:var(--orange);min-width:36px;text-align:center;line-height:1}
+.slider-btns{display:flex;gap:10px}
+.slider-btns button{
+  flex:1;padding:14px;border-radius:12px;border:none;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.05rem;cursor:pointer;
+  transition:opacity 0.15s,transform 0.1s;
+}
+.slider-btns button:active{transform:scale(0.97)}
+.slider-cancel{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.5)}
+.slider-confirm{background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);color:var(--white);box-shadow:0 4px 16px rgba(255,107,0,0.3)}
+
+/* ── ONBOARDING OVERLAY ── */
+#username-overlay{
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,107,0,0.12) 0%,var(--bg) 60%);
+  z-index:2000;
+  display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:40px 24px 56px;
+}
+#username-overlay.visible{display:flex}
+.username-card{width:100%;max-width:360px;text-align:center}
+.username-card .uc-logo{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:2.4rem;letter-spacing:0.12em;margin-bottom:8px}
+.username-card .uc-logo span{color:var(--orange)}
+.username-card .uc-sub{font-size:0.88rem;color:var(--muted);margin-bottom:32px;line-height:1.6}
+.uc-field{text-align:left;margin-bottom:4px}
+.uc-field label{font-size:0.68rem;color:var(--muted);display:block;margin-bottom:6px;font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;text-transform:uppercase}
+.uc-field input,.uc-field select{
+  width:100%;padding:15px 16px;background:rgba(255,255,255,0.05);
+  border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:14px;color:var(--white);font-size:0.95rem;font-family:'Barlow',sans-serif;
+  outline:none;margin-bottom:12px;transition:border-color 0.2s;appearance:none;-webkit-appearance:none;
+}
+.uc-field input:focus,.uc-field select:focus{border-color:var(--orange)}
+.uc-field select option{background:var(--surface)}
+.uc-height-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.uc-height-row select{margin-bottom:12px}
+.uc-pos-label{font-size:0.68rem;color:var(--muted);display:block;margin-bottom:10px;font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;text-transform:uppercase;text-align:left}
+.uc-pos-selector{display:flex;gap:8px;margin-bottom:24px}
+.uc-pos-pill{
+  flex:1;padding:12px 4px;border-radius:12px;
+  border:1.5px solid rgba(255,255,255,0.1);
+  background:rgba(255,255,255,0.04);color:var(--muted);
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.9rem;cursor:pointer;transition:all 0.2s;
+}
+.uc-pos-pill.selected{border-color:var(--orange);background:rgba(255,107,0,0.15);color:var(--orange)}
+.username-card .uc-btn{
+  width:100%;padding:17px;border-radius:16px;border:none;
+  background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);
+  color:var(--white);font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:1.15rem;letter-spacing:0.07em;cursor:pointer;margin-top:4px;
+  box-shadow:0 4px 20px rgba(255,107,0,0.4);
+}
+
+/* ── WALKTHROUGH ── */
+#walkthrough-overlay{
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at 50% 30%,rgba(255,107,0,0.1) 0%,var(--bg) 60%);
+  z-index:2100;
+  display:none;flex-direction:column;align-items:center;justify-content:center;padding:40px 32px;
+}
+#walkthrough-overlay.visible{display:flex}
+.wt-skip{
+  position:absolute;top:24px;right:20px;background:none;border:none;
+  color:rgba(255,255,255,0.35);font-size:0.85rem;cursor:pointer;
+  font-family:'Barlow',sans-serif;padding:8px 12px;
+}
+.wt-screen{display:none;flex-direction:column;align-items:center;text-align:center;max-width:320px}
+.wt-screen.active{display:flex}
+.wt-icon{font-size:5rem;margin-bottom:28px;line-height:1}
+.wt-heading{font-family:'Bebas Neue',sans-serif;font-size:2.4rem;color:var(--white);margin-bottom:14px;letter-spacing:0.03em}
+.wt-sub{font-family:'Barlow',sans-serif;font-size:0.95rem;color:rgba(255,255,255,0.48);line-height:1.65;max-width:280px}
+.wt-dots{display:flex;gap:8px;margin-top:52px}
+.wt-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.15);transition:background 0.2s,width 0.25s}
+.wt-dot.active{background:var(--orange);width:20px;border-radius:4px}
+#wt-next-btn{
+  margin-top:32px;padding:17px 44px;border-radius:16px;border:none;
+  background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);
+  color:var(--white);font-family:'Barlow Condensed',sans-serif;
+  font-weight:700;font-size:1.1rem;letter-spacing:0.07em;cursor:pointer;min-width:200px;
+  box-shadow:0 4px 20px rgba(255,107,0,0.35);
+}
+
+/* ── RATING OVERLAY ── */
+#rating-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:1600;
+  display:none;align-items:flex-end;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+#rating-overlay.open{display:flex}
+.rating-card{
+  width:100%;background:var(--surface);border-radius:24px 24px 0 0;
+  border-top:1px solid rgba(255,255,255,0.08);padding:0 20px 36px;
+}
+.rating-handle{width:44px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px;margin:14px auto 22px}
+.rating-title{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;margin-bottom:4px;letter-spacing:0.03em}
+.rating-sub{font-size:0.83rem;color:var(--muted);margin-bottom:22px;line-height:1.5}
+.rating-row{margin-bottom:18px}
+.rating-label{font-size:0.72rem;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.07em;margin-bottom:8px;text-transform:uppercase}
+.stars-input{display:flex;gap:6px}
+.star-btn{
+  background:none;border:none;font-size:1.8rem;cursor:pointer;
+  color:rgba(255,255,255,0.12);
+  transition:color 0.1s,transform 0.1s;padding:0;line-height:1;
+}
+.star-btn.filled{color:#FFD700}
+.star-btn:active{transform:scale(1.25)}
+.rating-submit{
+  width:100%;padding:16px;border-radius:16px;border:none;
+  background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);
+  color:var(--white);font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:1.05rem;cursor:pointer;margin-top:8px;margin-bottom:10px;
+  box-shadow:0 4px 16px rgba(255,107,0,0.3);
+}
+.rating-skip{
+  width:100%;padding:12px;border-radius:14px;
+  border:1px solid rgba(255,255,255,0.08);
+  background:none;color:rgba(255,255,255,0.35);font-size:0.85rem;cursor:pointer;
+}
+
+/* ── CUSTOM COURT OVERLAY ── */
+#addcourt-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:1500;
+  display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding-bottom:120px;
+}
+#addcourt-overlay.visible{display:flex}
+.addcourt-card{
+  background:var(--surface);border-radius:24px;padding:24px;
+  width:calc(100% - 32px);max-width:400px;
+  border:1px solid rgba(255,255,255,0.08);
+  box-shadow:0 8px 40px rgba(0,0,0,0.5);
+}
+.addcourt-card h3{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:1.6rem;margin-bottom:6px;letter-spacing:0.03em}
+.addcourt-card p{font-size:0.82rem;color:var(--muted);margin-bottom:18px}
+.addcourt-card input{
+  width:100%;padding:14px 16px;background:rgba(255,255,255,0.05);
+  border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:12px;color:var(--white);font-size:0.95rem;font-family:'Barlow',sans-serif;
+  outline:none;margin-bottom:16px;transition:border-color 0.2s;
+}
+.addcourt-card input:focus{border-color:var(--orange)}
+.addcourt-btns{display:flex;gap:10px}
+.addcourt-btns button{
+  flex:1;padding:14px;border-radius:12px;border:none;
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1rem;
+  cursor:pointer;transition:opacity 0.15s,transform 0.1s;
+}
+.addcourt-btns button:active{transform:scale(0.97)}
+.ac-cancel{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.5)}
+.ac-confirm{background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);color:var(--white);box-shadow:0 4px 16px rgba(255,107,0,0.3)}
+
+/* ── BOTTOM NAV ── */
+#bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);
+  background:rgba(8,8,8,0.96);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-top:1px solid rgba(255,255,255,0.06);
+  display:flex;z-index:1000;
+}
+.nav-tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:4px;cursor:pointer;border:none;
+  background:none;padding:8px 0 10px;transition:color 0.2s;
+  position:relative;
+}
+.nav-tab .nav-icon{
+  width:24px;height:24px;display:flex;align-items:center;justify-content:center;
+  color:var(--muted);transition:color 0.2s;
+}
+.nav-tab .nav-icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav-tab .nav-label{font-size:0.62rem;font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:0.06em;color:var(--muted);transition:color 0.2s}
+.nav-tab.active .nav-icon,.nav-tab.active .nav-label{color:var(--orange)}
+/* Orange pill indicator */
+.nav-tab::before{
+  content:'';
+  position:absolute;top:6px;left:50%;transform:translateX(-50%);
+  width:0;height:3px;
+  background:var(--orange);border-radius:0 0 2px 2px;
+  transition:width 0.25s cubic-bezier(0.34,1.56,0.64,1);opacity:0;
+}
+.nav-tab.active::before{width:24px;opacity:1}
+
+/* ── FAVORITES SCREEN ── */
+.screen-header{padding:24px 16px 14px;font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.5rem;letter-spacing:0.06em}
+.empty-state{text-align:center;padding:64px 32px;color:var(--muted)}
+.empty-state .es-icon{font-size:3.5rem;margin-bottom:16px;display:block;opacity:0.6}
+.empty-state p{font-size:0.9rem;line-height:1.6}
+.court-list-item{
+  padding:16px;border-bottom:1px solid rgba(255,255,255,0.04);
+  display:flex;align-items:center;gap:12px;cursor:pointer;transition:background 0.15s;
+}
+.court-list-item:active{background:rgba(255,255,255,0.04)}
+.cli-icon{
+  width:44px;height:44px;border-radius:14px;
+  background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);
+  display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;
+}
+.cli-icon.live{border-color:rgba(255,107,0,0.4);background:rgba(255,107,0,0.1);box-shadow:0 0 12px rgba(255,107,0,0.2)}
+.cli-info{flex:1}
+.cli-name{font-weight:600;font-size:0.95rem}
+.cli-sub{font-size:0.8rem;color:var(--muted);margin-top:2px}
+.cli-badge{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.78rem;color:var(--green);background:rgba(0,200,83,0.1);padding:4px 10px;border-radius:20px}
+
+/* ── PROFILE SCREEN ── */
+.profile-wrap{padding:0 16px 40px}
+.profile-banner{
+  height:130px;
+  background:linear-gradient(160deg,rgba(255,107,0,0.35) 0%,rgba(255,85,0,0.12) 50%,transparent 100%);
+  margin:0 -16px;position:relative;
+}
+.profile-avatar{width:80px;height:80px;border-radius:50%;background:var(--surface);border:2px solid var(--orange);display:flex;align-items:center;justify-content:center;font-size:2.2rem;margin:0 auto 14px}
+.profile-name{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.9rem;text-align:center;margin-bottom:2px;line-height:1;letter-spacing:0.02em}
+.profile-handle{font-size:0.82rem;color:var(--muted);text-align:center;margin-bottom:10px}
+.profile-pos-badge{background:rgba(255,107,0,0.12);border:1px solid rgba(255,107,0,0.35);color:var(--orange);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.78rem;letter-spacing:0.1em;padding:4px 14px;border-radius:20px;width:fit-content;margin:0 auto 20px;display:block}
+/* Streak */
+.streak-banner{display:flex;align-items:center;justify-content:center;gap:12px;background:rgba(255,107,0,0.07);border:1px solid rgba(255,107,0,0.2);border-radius:16px;padding:16px 20px;margin-bottom:16px}
+.streak-flame{font-size:2rem;line-height:1}
+.streak-num{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;color:var(--orange);line-height:1}
+.streak-lbl{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.7rem;letter-spacing:0.1em;color:var(--muted)}
+/* Stats grid */
+.profile-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.profile-stat{background:rgba(255,255,255,0.04);border-radius:16px;padding:16px;display:flex;align-items:center;gap:12px;border:1px solid rgba(255,255,255,0.06)}
+.profile-stat.full{grid-column:1/-1}
+.ps-icon{font-size:1.4rem}
+.ps-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em}
+.ps-value{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.4rem;color:var(--orange);margin-top:2px}
+/* Badges */
+.section-title{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.72rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin:8px 0 12px}
+.badges-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.badge-item{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:14px;padding:16px 8px;text-align:center}
+.badge-item.earned{border-color:rgba(255,107,0,0.25);background:rgba(255,107,0,0.06)}
+.badge-item.unearned{opacity:0.3}
+.badge-emoji{font-size:2rem;margin-bottom:6px;display:block}
+.badge-name{font-family:'Barlow Condensed',sans-serif;font-size:0.68rem;color:var(--muted);line-height:1.3;display:block}
+.badge-item.earned .badge-name{color:var(--white)}
+/* Edit form */
+.profile-divider{height:1px;background:rgba(255,255,255,0.06);margin:24px 0}
+.profile-edit label{font-size:0.68rem;color:var(--muted);display:block;margin-bottom:6px;font-family:'Barlow Condensed',sans-serif;letter-spacing:0.08em;text-transform:uppercase}
+.profile-edit input,.profile-edit select{
+  width:100%;padding:14px 16px;background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:14px;color:var(--white);font-size:0.95rem;font-family:'Barlow',sans-serif;
+  outline:none;margin-bottom:14px;transition:border-color 0.2s;appearance:none;-webkit-appearance:none;
+}
+.profile-edit input:focus,.profile-edit select:focus{border-color:var(--orange)}
+.profile-edit select option{background:var(--surface);color:var(--white)}
+.height-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.height-row select{margin-bottom:14px}
+.pos-selector{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.pos-pill{
+  flex:1;min-width:52px;padding:12px 4px;border-radius:12px;
+  border:1.5px solid rgba(255,255,255,0.1);
+  background:rgba(255,255,255,0.03);color:var(--muted);
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.9rem;
+  cursor:pointer;transition:all 0.2s;text-align:center;
+}
+.pos-pill.selected{border-color:var(--orange);background:rgba(255,107,0,0.15);color:var(--orange)}
+.save-btn{
+  width:100%;padding:15px;border-radius:14px;border:none;
+  background:linear-gradient(135deg,#FF7A1A 0%,#FF5000 100%);
+  color:var(--white);font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:1.05rem;cursor:pointer;margin-top:4px;
+  box-shadow:0 4px 16px rgba(255,107,0,0.3);
+}
+
+/* ── TOAST ── */
+#toast{
+  position:fixed;top:calc(var(--header-h) + 14px);left:50%;transform:translateX(-50%) translateY(-20px);
+  background:rgba(18,18,18,0.96);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,0.1);border-radius:14px;
+  padding:12px 20px;font-size:0.88rem;font-weight:600;z-index:3000;
+  opacity:0;transition:opacity 0.25s,transform 0.25s;pointer-events:none;white-space:nowrap;
+  box-shadow:0 8px 32px rgba(0,0,0,0.4);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── MAP FETCH INDICATOR ── */
+#map-spinner{
+  position:fixed;top:calc(var(--header-h) + 10px);right:14px;
+  z-index:900;pointer-events:none;font-size:1.4rem;line-height:1;
+  display:none;animation:spin 1s linear infinite;
+}
+#map-spinner.visible{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-control-attribution{display:none!important}
+.leaflet-control-zoom a{background:rgba(20,20,20,0.9)!important;color:var(--white)!important;border-color:rgba(255,255,255,0.1)!important}
+
+/* ── THEME BUTTON ── */
+#theme-btn{
+  background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);cursor:pointer;
+  width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:1rem;transition:background 0.15s,border-color 0.15s;color:var(--white);
+}
+#theme-btn:active{background:rgba(255,255,255,0.1);border-color:rgba(255,107,0,0.4)}
+
+/* ── LIGHT MODE ── */
+body.light-mode{
+  --bg:#f0f0f0;--surface:#ffffff;--border:#e0e0e0;--white:#0a0a0a;--muted:#888888;
+}
+body.light-mode #header{background:rgba(240,240,240,0.92)}
+body.light-mode #bottom-nav{background:rgba(240,240,240,0.96)}
+body.light-mode .leaflet-container{background:#f5f5f5!important}
+body.light-mode .court-marker.inactive{background:rgba(220,220,220,0.95)}
+body.light-mode .court-marker.active{background:rgba(255,107,0,0.15)}
+body.light-mode .wt-sub{color:#555}
+body.light-mode #bottom-sheet,
+body.light-mode .slider-card,
+body.light-mode .addcourt-card,
+body.light-mode .rating-card{background:#fafafa}
+
+/* ── THEME TRANSITION ── */
+.theme-transitioning *{
+  transition:background-color 0.3s,color 0.3s,border-color 0.3s!important;
+}
+
+/* ── GAME TYPE SELECTOR ── */
+.gametype-selector{display:flex;gap:6px;margin-bottom:20px;flex-wrap:wrap}
+.gametype-pill{
+  flex:1;min-width:calc(50% - 3px);padding:10px 4px;border-radius:12px;
+  border:1.5px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.03);color:var(--muted);
+  font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:0.82rem;cursor:pointer;transition:all 0.2s;text-align:center;
+}
+.gametype-pill.selected{border-color:var(--orange);background:rgba(255,107,0,0.12);color:var(--orange)}
+
+/* ── MAX PLAYERS ROW ── */
+.max-players-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.max-players-row label{font-size:0.83rem;color:var(--muted);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.05em}
+.max-players-row input[type=number]{
+  width:70px;padding:10px 12px;background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.1);
+  border-radius:10px;color:var(--white);font-size:0.95rem;font-family:'Barlow',sans-serif;
+  outline:none;text-align:center;transition:border-color 0.2s;
+}
+.max-players-row input[type=number]:focus{border-color:var(--orange)}
+
+/* ── SHEET PHOTO ── */
+#sheet-photo{
+  width:100%;height:160px;object-fit:cover;border-radius:16px;
+  margin-bottom:16px;display:none;
+}
+
+/* ── SRI EXTRA BADGES ── */
+.sri-badges-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sri-gametype-badge{
+  display:inline-block;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  font-size:0.72rem;letter-spacing:0.06em;padding:3px 10px;border-radius:20px;
+  border:1px solid rgba(255,107,0,0.4);color:var(--orange);background:rgba(255,107,0,0.1);
+}
+.sri-heading-text{font-size:0.8rem;color:var(--muted);margin-top:6px}
+
+/* ── SHEET ACTIONS (2×2 grid) ── */
+.sheet-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sheet-action-tile{
+  padding:14px 10px 12px;border-radius:16px;
+  border:1px solid rgba(255,255,255,0.06);
+  background:rgba(255,255,255,0.04);
+  cursor:pointer;text-align:center;color:var(--white);
+  transition:background 0.15s,transform 0.1s;
+  display:block;
+}
+.sheet-action-tile:active{transform:scale(0.95);background:rgba(255,255,255,0.08)}
+.sat-icon{font-size:1.5rem;line-height:1;display:block;margin-bottom:5px}
+.sat-label{
+  font-size:0.68rem;font-family:'Barlow Condensed',sans-serif;
+  font-weight:700;letter-spacing:0.06em;
+  color:rgba(255,255,255,0.45);display:block;text-transform:uppercase;
+}
+.sheet-action-fav{
+  grid-column:1 / -1;
+  padding:13px 16px;border-radius:16px;
+  border:1px solid rgba(255,255,255,0.06);
+  background:rgba(255,255,255,0.04);
+  color:rgba(255,255,255,0.8);
+  font-size:0.88rem;font-family:'Barlow Condensed',sans-serif;font-weight:700;
+  letter-spacing:0.05em;cursor:pointer;
+  transition:background 0.15s,transform 0.1s;text-align:center;
+}
+.sheet-action-fav:active{transform:scale(0.98);background:rgba(255,255,255,0.08)}
+
+/* ── ACTIVITY FEED ── */
+.activity-feed{margin-bottom:20px}
+.activity-item{
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);
+  border-radius:12px;
+  padding:12px 14px;margin-bottom:8px;
+}
+.activity-item .ai-court{font-weight:600;font-size:0.9rem;margin-bottom:3px}
+.activity-item .ai-meta{font-size:0.78rem;color:var(--muted);line-height:1.4}
+.activity-empty{text-align:center;padding:20px 16px;color:var(--muted);font-size:0.88rem}
+
+/* ── SPLASH SCREEN ── */
+#splash{
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at 50% 60%,rgba(255,107,0,0.18) 0%,#0a0a0a 65%);
+  z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  transition:opacity 0.35s;
+}
+#splash.fade-out{opacity:0;pointer-events:none}
+.splash-ball{font-size:5rem;line-height:1;margin-bottom:24px;animation:splashBounce 0.8s ease-in-out infinite alternate}
+@keyframes splashBounce{from{transform:translateY(0)}to{transform:translateY(-16px)}}
+.splash-court{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;letter-spacing:0.12em;color:#FFFFFF;line-height:1}
+.splash-radar{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;letter-spacing:0.12em;color:#FF6B00;line-height:1;margin-bottom:56px}
+.splash-bar-wrap{position:absolute;bottom:0;left:0;right:0;height:3px;background:rgba(255,107,0,0.15)}
+.splash-bar{height:100%;width:0%;background:linear-gradient(90deg,#FF5000,#FF9500);transition:width 1.8s linear}
+
+/* ── WEATHER LINE ── */
+#sheet-weather{font-size:0.82rem;color:var(--muted);margin-top:4px;min-height:18px}
+
+/* ── COURT VERIFICATION PROMPT ── */
+#sheet-verify{
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  padding:14px;margin-top:12px;
+}
+#sheet-verify .sv-q{font-size:0.85rem;color:rgba(255,255,255,0.55);margin-bottom:12px}
+.sv-btns{display:flex;gap:8px}
+.sv-yes{
+  flex:1;padding:10px;border-radius:10px;
+  border:1px solid rgba(0,200,83,0.25);
+  background:rgba(0,200,83,0.12);
+  color:var(--green);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.88rem;cursor:pointer;
+  transition:background 0.15s;
+}
+.sv-no{
+  flex:1;padding:10px;border-radius:10px;
+  border:1px solid rgba(255,59,48,0.25);
+  background:rgba(255,59,48,0.1);
+  color:var(--red);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:0.88rem;cursor:pointer;
+  transition:background 0.15s;
+}
+
+/* ── PULL TO REFRESH ── */
+#ptr-indicator{
+  position:fixed;top:var(--header-h);left:50%;transform:translateX(-50%) translateY(-60px);
+  z-index:1050;font-size:1.6rem;line-height:1;pointer-events:none;
+  transition:transform 0.2s ease;
+}
+#ptr-indicator.spinning{animation:spin 0.7s linear infinite}
+#ptr-indicator.visible{transform:translateX(-50%) translateY(8px)}
+
+/* ── PROFILE PHOTO ── */
+.profile-photo-wrap{position:relative;width:88px;height:88px;margin:-44px auto 14px}
+.profile-photo-circle{
+  width:88px;height:88px;border-radius:50%;overflow:hidden;
+  background:var(--surface);border:3px solid var(--orange);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue',sans-serif;font-size:2.2rem;color:var(--orange);
+  box-shadow:0 4px 20px rgba(255,107,0,0.3);
+}
+.profile-photo-circle img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-cam-btn{
+  position:absolute;bottom:2px;right:2px;
+  width:26px;height:26px;border-radius:50%;
+  background:var(--orange);border:2px solid var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.65rem;cursor:pointer;
+  box-shadow:0 2px 8px rgba(0,0,0,0.4);
+}
+/* Mini avatar in active run card */
+.arc-avatar{
+  width:30px;height:30px;border-radius:50%;overflow:hidden;flex-shrink:0;
+  background:var(--surface);border:2px solid var(--orange);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue',sans-serif;font-size:0.8rem;color:var(--orange);
+}
+.arc-avatar img{width:100%;height:100%;object-fit:cover}
+</style>
+</head>
+<body>
+
+<!-- Splash Screen -->
+<div id="splash">
+  <div class="splash-ball">🏀</div>
+  <div class="splash-court">COURT</div>
+  <div class="splash-radar">RADAR</div>
+  <div class="splash-bar-wrap"><div class="splash-bar" id="splash-bar"></div></div>
+</div>
+
+<!-- Header -->
+<header id="header">
+  <div class="logo">COURT<span>RADAR</span></div>
+  <div class="header-btns">
+    <button id="theme-btn" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+    <button id="search-btn" onclick="toggleSearch()" title="Search location">🔍</button>
+    <button id="profile-btn" onclick="switchTab('profile')">👤</button>
+  </div>
+</header>
+
+<!-- Search Bar -->
+<div id="search-bar">
+  <input type="text" id="search-input" placeholder="Search city, neighborhood, address…" autocomplete="off">
+  <button id="search-go" onclick="doSearch()">GO</button>
+</div>
+
+<!-- No Runs Card -->
+<div id="no-runs-card">
+  <div class="nrc-line1">No runs nearby right now 👀</div>
+  <div class="nrc-line2">Be the first to start one — tap any court</div>
+</div>
+
+<!-- Map Fetch Indicator -->
+<div id="map-spinner">🏀</div>
+
+<!-- Pull-to-Refresh Indicator -->
+<div id="ptr-indicator">🏀</div>
+
+<!-- Map Screen -->
+<div id="screen-map" class="screen active">
+  <div id="map"></div>
+</div>
+
+<!-- Favorites Screen -->
+<div id="screen-favorites" class="screen">
+  <div class="screen-header">⭐ FAVORITES</div>
+  <div id="favorites-list"></div>
+</div>
+
+<!-- Profile Screen -->
+<div id="screen-profile" class="screen">
+  <div class="profile-wrap">
+    <div class="profile-banner"></div>
+    <div class="profile-photo-wrap">
+      <div class="profile-photo-circle" id="prof-photo-circle"><span id="prof-photo-initial">🏀</span></div>
+      <div class="profile-cam-btn" onclick="pickProfilePhoto()">📷</div>
+    </div>
+    <input type="file" id="profile-photo-input" accept="image/*" capture="camera" style="display:none" onchange="handleProfilePhoto(this.files[0])">
+    <div class="profile-name" id="prof-name">—</div>
+    <div class="profile-handle" id="prof-handle">@—</div>
+    <div class="profile-pos-badge" id="prof-pos-badge">—</div>
+
+    <div class="streak-banner">
+      <div class="streak-flame">🔥</div>
+      <div class="streak-num" id="prof-streak">0</div>
+      <div class="streak-lbl">DAY STREAK</div>
+    </div>
+
+    <div class="profile-stats-grid">
+      <div class="profile-stat">
+        <span class="ps-icon">📏</span>
+        <div><div class="ps-label">HEIGHT</div><div class="ps-value" id="prof-height">—</div></div>
+      </div>
+      <div class="profile-stat">
+        <span class="ps-icon">⚖️</span>
+        <div><div class="ps-label">WEIGHT</div><div class="ps-value" id="prof-weight">—</div></div>
+      </div>
+      <div class="profile-stat">
+        <span class="ps-icon">🏃</span>
+        <div><div class="ps-label">TOTAL RUNS</div><div class="ps-value" id="prof-runs">0</div></div>
+      </div>
+      <div class="profile-stat">
+        <span class="ps-icon">⭐</span>
+        <div><div class="ps-label">FAVORITES</div><div class="ps-value" id="prof-favs">0</div></div>
+      </div>
+    </div>
+
+    <div class="section-title">BADGES</div>
+    <div class="badges-grid" id="badges-grid"></div>
+
+    <div class="section-title" style="margin-top:16px">RECENT ACTIVITY</div>
+    <div class="activity-feed" id="activity-feed"></div>
+
+    <div class="profile-divider"></div>
+
+    <div class="profile-edit">
+      <label>USERNAME</label>
+      <input type="text" id="edit-username" placeholder="@handle" autocomplete="off">
+      <label>FULL NAME</label>
+      <input type="text" id="edit-fullname" placeholder="First Last" autocomplete="off">
+      <label>HEIGHT</label>
+      <div class="height-row">
+        <select id="edit-height-ft">
+          <option value="">ft</option>
+          <option value="4">4 ft</option><option value="5">5 ft</option>
+          <option value="6">6 ft</option><option value="7">7 ft</option>
+        </select>
+        <select id="edit-height-in">
+          <option value="">in</option>
+          <option value="0">0 in</option><option value="1">1 in</option><option value="2">2 in</option>
+          <option value="3">3 in</option><option value="4">4 in</option><option value="5">5 in</option>
+          <option value="6">6 in</option><option value="7">7 in</option><option value="8">8 in</option>
+          <option value="9">9 in</option><option value="10">10 in</option><option value="11">11 in</option>
+        </select>
+      </div>
+      <label>WEIGHT (LBS)</label>
+      <input type="number" id="edit-weight" placeholder="e.g. 185" min="80" max="400" autocomplete="off">
+      <label>POSITION</label>
+      <div class="pos-selector" id="edit-pos-selector">
+        <button class="pos-pill" data-pos="PG" onclick="selectPos(this,'edit')">PG</button>
+        <button class="pos-pill" data-pos="SG" onclick="selectPos(this,'edit')">SG</button>
+        <button class="pos-pill" data-pos="SF" onclick="selectPos(this,'edit')">SF</button>
+        <button class="pos-pill" data-pos="PF" onclick="selectPos(this,'edit')">PF</button>
+        <button class="pos-pill" data-pos="C"  onclick="selectPos(this,'edit')">C</button>
+      </div>
+      <button class="save-btn" onclick="saveProfile()">SAVE CHANGES</button>
+    </div>
+  </div>
+</div>
+
+<!-- Active Run Card -->
+<div id="active-run-card" onclick="openActiveRunSheet()">
+  <div class="arc-row">
+    <div class="arc-avatar" id="arc-avatar"></div>
+    <div class="arc-dot"></div>
+    <div class="arc-label">YOUR RUN IS LIVE</div>
+    <div class="arc-detail" id="arc-expires"></div>
+  </div>
+  <div class="arc-court" id="arc-court-name"></div>
+</div>
+
+<!-- Bottom Navigation -->
+<nav id="bottom-nav">
+  <button class="nav-tab active" id="tab-map" onclick="switchTab('map')">
+    <div class="nav-icon"><svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></div>
+    <div class="nav-label">MAP</div>
+  </button>
+  <button class="nav-tab" id="tab-favorites" onclick="switchTab('favorites')">
+    <div class="nav-icon"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
+    <div class="nav-label">FAVS</div>
+  </button>
+  <button class="nav-tab" id="tab-profile" onclick="switchTab('profile')">
+    <div class="nav-icon"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+    <div class="nav-label">PROFILE</div>
+  </button>
+</nav>
+
+<!-- Sheet Overlay -->
+<div id="sheet-overlay" onclick="closeSheet()"></div>
+
+<!-- Bottom Sheet -->
+<div id="bottom-sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <img id="sheet-photo" alt="Court photo">
+    <div class="sheet-court-name" id="sheet-court-name">—</div>
+    <div id="sheet-weather"></div>
+    <div class="sheet-meta">
+      <span id="sheet-dist">—</span>
+      <span id="sheet-live-indicator" style="display:none;align-items:center;gap:5px">
+        <span class="live-dot"></span>
+        <span style="color:var(--green)">LIVE</span>
+      </span>
+    </div>
+    <div id="sheet-run-info" class="sheet-run-info" style="display:none">
+      <div class="sri-who" id="sri-who"></div>
+      <div class="sri-detail" id="sri-detail"></div>
+      <div class="sri-players" id="sri-players"></div>
+      <div class="sri-badges-row">
+        <div id="sri-skill" class="sri-skill-badge" style="display:none"></div>
+        <div id="sri-gametype" class="sri-gametype-badge" style="display:none"></div>
+      </div>
+      <div id="sri-heading" class="sri-heading-text" style="display:none"></div>
+    </div>
+    <div id="sheet-court-info" class="sheet-court-info">
+      <div class="sci-title">COURT INFO</div>
+      <div class="sci-row"><span class="sci-label">Surface</span><span class="sci-stars" id="sci-surface"></span></div>
+      <div class="sci-row"><span class="sci-label">Lighting</span><span class="sci-stars" id="sci-lighting"></span></div>
+      <div class="sci-row"><span class="sci-label">Rim</span><span class="sci-stars" id="sci-rim"></span></div>
+      <div class="sci-meta" id="sci-meta"></div>
+    </div>
+    <div id="sheet-verify" style="display:none">
+      <div class="sv-q">Is this actually a basketball court?</div>
+      <div class="sv-btns">
+        <button class="sv-yes" onclick="voteVerify(true)">Yes, it is ✓</button>
+        <button class="sv-no"  onclick="voteVerify(false)">Not a court ✗</button>
+      </div>
+    </div>
+    <div class="sheet-actions">
+      <button class="sheet-action-tile" id="sheet-directions-btn" onclick="getDirections()"><span class="sat-icon">🗺️</span><span class="sat-label">Directions</span></button>
+      <button class="sheet-action-tile" id="sheet-photo-btn" onclick="addCourtPhoto()"><span class="sat-icon">📸</span><span class="sat-label">Add Photo</span></button>
+      <button class="sheet-action-tile" id="sheet-heading-btn" onclick="headingThere()" style="display:none"><span class="sat-icon">🚗</span><span class="sat-label">Heading There</span></button>
+      <button class="sheet-action-tile" id="sheet-share-btn" onclick="shareRun()" style="display:none"><span class="sat-icon">📲</span><span class="sat-label">Share Run</span></button>
+      <button class="sheet-action-fav" id="sheet-fav-btn" onclick="toggleFavorite()">⭐ Add to Favorites</button>
+    </div>
+  </div>
+  <div class="sheet-btns">
+    <button class="btn-primary btn-orange" id="sheet-main-btn" onclick="handleMainBtn()">I'M RUNNING HERE 🏀</button>
+  </div>
+</div>
+
+<!-- Player Count + Skill Slider Overlay -->
+<div id="slider-overlay">
+  <div class="slider-card">
+    <h3>Start a Run</h3>
+    <p class="slider-sub">Set the vibe and player count</p>
+    <div class="slider-section-label">GAME TYPE</div>
+    <div class="gametype-selector" id="gametype-selector">
+      <button class="gametype-pill selected" data-gt="5v5 Fullcourt" onclick="selectGameType(this)">🏀 5v5 Full</button>
+      <button class="gametype-pill" data-gt="3v3 Halfcourt" onclick="selectGameType(this)">🏀 3v3 Half</button>
+      <button class="gametype-pill" data-gt="2v2" onclick="selectGameType(this)">✌️ 2v2</button>
+      <button class="gametype-pill" data-gt="Shootaround" onclick="selectGameType(this)">🎯 Shoot</button>
+    </div>
+    <div class="slider-section-label">SKILL LEVEL</div>
+    <div class="skill-selector" id="skill-selector">
+      <button class="skill-pill" data-skill="Casual" onclick="selectSkill(this)">🟢<br>Casual</button>
+      <button class="skill-pill" data-skill="Intermediate" onclick="selectSkill(this)">🟠<br>Intermediate</button>
+      <button class="skill-pill" data-skill="Competitive" onclick="selectSkill(this)">🔴<br>Competitive</button>
+    </div>
+    <div class="slider-section-label">PLAYERS</div>
+    <div class="slider-row">
+      <input type="range" id="player-slider" min="1" max="10" value="1" oninput="document.getElementById('slider-count').textContent=this.value">
+      <div class="slider-count" id="slider-count">1</div>
+    </div>
+    <div class="max-players-row">
+      <label>MAX PLAYERS</label>
+      <input type="number" id="max-players-input" min="2" max="30" value="10">
+    </div>
+    <div class="slider-btns">
+      <button class="slider-cancel" onclick="closeSlider()">Cancel</button>
+      <button class="slider-confirm" onclick="confirmRun()">START RUN 🏀</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Custom Court Overlay -->
+<div id="addcourt-overlay">
+  <div class="addcourt-card">
+    <h3>📍 Add a court here?</h3>
+    <p>Give this court a name so others can find it</p>
+    <input type="text" id="addcourt-name" placeholder="e.g. Lincoln Park Court">
+    <div class="addcourt-btns">
+      <button class="ac-cancel" onclick="closeAddCourt()">Cancel</button>
+      <button class="ac-confirm" onclick="confirmAddCourt()">ADD COURT</button>
+    </div>
+  </div>
+</div>
+
+<!-- Onboarding Overlay -->
+<div id="username-overlay">
+  <div class="username-card">
+    <div class="uc-logo">COURT<span>RADAR</span></div>
+    <p class="uc-sub">Find pickup basketball games near you.<br>Set up your player profile to get started.</p>
+    <div class="uc-field">
+      <label>USERNAME</label>
+      <input type="text" id="username-input" placeholder="@handle" maxlength="20" autocomplete="off">
+    </div>
+    <div class="uc-field">
+      <label>FULL NAME</label>
+      <input type="text" id="fullname-input" placeholder="First Last" autocomplete="off">
+    </div>
+    <div class="uc-field">
+      <label>HEIGHT</label>
+      <div class="uc-height-row">
+        <select id="height-ft-input">
+          <option value="">ft</option>
+          <option value="4">4 ft</option><option value="5">5 ft</option>
+          <option value="6">6 ft</option><option value="7">7 ft</option>
+        </select>
+        <select id="height-in-input">
+          <option value="">in</option>
+          <option value="0">0 in</option><option value="1">1 in</option><option value="2">2 in</option>
+          <option value="3">3 in</option><option value="4">4 in</option><option value="5">5 in</option>
+          <option value="6">6 in</option><option value="7">7 in</option><option value="8">8 in</option>
+          <option value="9">9 in</option><option value="10">10 in</option><option value="11">11 in</option>
+        </select>
+      </div>
+    </div>
+    <div class="uc-field">
+      <label>WEIGHT (LBS)</label>
+      <input type="number" id="weight-input" placeholder="e.g. 185" min="80" max="400">
+    </div>
+    <div>
+      <span class="uc-pos-label">POSITION</span>
+      <div class="uc-pos-selector" id="uc-pos-selector">
+        <button class="uc-pos-pill" data-pos="PG" onclick="selectPos(this,'uc')">PG</button>
+        <button class="uc-pos-pill" data-pos="SG" onclick="selectPos(this,'uc')">SG</button>
+        <button class="uc-pos-pill" data-pos="SF" onclick="selectPos(this,'uc')">SF</button>
+        <button class="uc-pos-pill" data-pos="PF" onclick="selectPos(this,'uc')">PF</button>
+        <button class="uc-pos-pill" data-pos="C"  onclick="selectPos(this,'uc')">C</button>
+      </div>
+    </div>
+    <button class="uc-btn" onclick="setUsername()">LET'S BALL 🏀</button>
+  </div>
+</div>
+
+<!-- Walkthrough Overlay -->
+<div id="walkthrough-overlay">
+  <button class="wt-skip" onclick="closeWalkthrough()">Skip</button>
+
+  <div class="wt-screen active">
+    <div class="wt-icon">🏀</div>
+    <div class="wt-heading">Find The Run</div>
+    <div class="wt-sub">See which courts near you have live games happening right now</div>
+  </div>
+  <div class="wt-screen">
+    <div class="wt-icon">📍</div>
+    <div class="wt-heading">Show Up</div>
+    <div class="wt-sub">Tap any court to see who's running, how many players, and what level</div>
+  </div>
+  <div class="wt-screen">
+    <div class="wt-icon">🔥</div>
+    <div class="wt-heading">Start The Run</div>
+    <div class="wt-sub">No game? Be the first. Tap I'm Running Here and put the court on the map</div>
+  </div>
+
+  <div class="wt-dots">
+    <div class="wt-dot active"></div>
+    <div class="wt-dot"></div>
+    <div class="wt-dot"></div>
+  </div>
+  <button id="wt-next-btn" onclick="walkthroughNext()">NEXT →</button>
+</div>
+
+<!-- Rating Overlay -->
+<div id="rating-overlay">
+  <div class="rating-card">
+    <div class="rating-handle"></div>
+    <div class="rating-title">Rate the Court</div>
+    <div class="rating-sub">Your run just ended at <strong id="rating-court-name"></strong>. How was it?</div>
+    <div class="rating-row">
+      <div class="rating-label">SURFACE QUALITY</div>
+      <div class="stars-input" data-cat="surface">
+        <button class="star-btn" data-val="1" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="2" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="3" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="4" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="5" onclick="selectStar(this)">★</button>
+      </div>
+    </div>
+    <div class="rating-row">
+      <div class="rating-label">LIGHTING</div>
+      <div class="stars-input" data-cat="lighting">
+        <button class="star-btn" data-val="1" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="2" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="3" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="4" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="5" onclick="selectStar(this)">★</button>
+      </div>
+    </div>
+    <div class="rating-row">
+      <div class="rating-label">RIM CONDITION</div>
+      <div class="stars-input" data-cat="rim">
+        <button class="star-btn" data-val="1" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="2" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="3" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="4" onclick="selectStar(this)">★</button>
+        <button class="star-btn" data-val="5" onclick="selectStar(this)">★</button>
+      </div>
+    </div>
+    <button class="rating-submit" onclick="submitRating()">SUBMIT RATING</button>
+    <button class="rating-skip" onclick="closeRatingPrompt()">Skip</button>
+  </div>
+</div>
+
+<!-- Hidden photo file input -->
+<input type="file" id="photo-file-input" accept="image/*" style="display:none" onchange="handlePhotoSelected(this.files[0])">
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── CONSTANTS & STATE ──────────────────────────
+const BOCA = [26.3683, -80.1289];
+const TWO_HOURS = 2 * 60 * 60 * 1000;
+const NOTIFY_RADIUS_MI = 5;
+const NEARBY_RADIUS_MI = 10;
+
+
+const SKILL_COLORS = { Casual:'#00C853', Intermediate:'#FF6B00', Competitive:'#FF3B30' };
+
+let map, userLocation = null, markers = {}, activeCourtId = null, addCourtLatLng = null;
+let longPressTimer = null, selectedSkill = 'Casual', searchOpen = false;
+let ratingOpen = false, ratingValues = { surface:0, lighting:0, rim:0 };
+let wtCurrentScreen = 0;
+let fetchedCourts = null;
+let isFetching = false;
+let lastFetchCenter = null;
+let panFetchTimer = null;
+const sessionFetchedKeys = new Set();
+let selectedGameType = '5v5 Fullcourt';
+let tileLayer = null;
+let ptrActive = false, ptrStartY = 0, ptrDeltaY = 0;
+
+// ── LOCALSTORAGE HELPERS ───────────────────────
+const getProfile    = () => JSON.parse(localStorage.getItem('cr_profile')       || 'null');
+const setProfile    = p  => localStorage.setItem('cr_profile', JSON.stringify(p));
+const getRuns       = () => JSON.parse(localStorage.getItem('cr_runs')           || '[]');
+const setRuns       = r  => localStorage.setItem('cr_runs', JSON.stringify(r));
+const getFavorites  = () => JSON.parse(localStorage.getItem('cr_favorites')      || '[]');
+const setFavorites  = f  => localStorage.setItem('cr_favorites', JSON.stringify(f));
+const getCustomCourts  = () => JSON.parse(localStorage.getItem('cr_custom_courts') || '[]');
+const setCustomCourts  = c  => localStorage.setItem('cr_custom_courts', JSON.stringify(c));
+const getTotalRuns  = () => parseInt(localStorage.getItem('cr_total_runs') || '0');
+const incTotalRuns  = () => localStorage.setItem('cr_total_runs', getTotalRuns() + 1);
+const getCourtData  = id => JSON.parse(localStorage.getItem('cr_cd_'+id) || '{"ratings":[],"runHistory":[]}');
+const saveCourtData = (id,d) => localStorage.setItem('cr_cd_'+id, JSON.stringify(d));
+const getBadgesEarned  = () => JSON.parse(localStorage.getItem('cr_badges') || '[]');
+const setBadgesEarned  = b  => localStorage.setItem('cr_badges', JSON.stringify(b));
+const getHeadingThere  = id => JSON.parse(localStorage.getItem('cr_ht_'+id) || '[]');
+const setHeadingThere  = (id,v) => localStorage.setItem('cr_ht_'+id, JSON.stringify(v));
+const getActivity      = () => JSON.parse(localStorage.getItem('cr_activity') || '[]');
+const setActivity      = a  => localStorage.setItem('cr_activity', JSON.stringify(a));
+const getCourtPhoto    = id => localStorage.getItem('cr_photo_'+id) || null;
+const setCourtPhoto    = (id,b64) => localStorage.setItem('cr_photo_'+id, b64);
+const getProfilePhoto  = () => localStorage.getItem('courtradar_profile_photo') || null;
+const setProfilePhoto  = b64 => localStorage.setItem('courtradar_profile_photo', b64);
+const getGeoName       = id => localStorage.getItem('cr_geo_'+id) || null;
+const setGeoName       = (id,n) => localStorage.setItem('cr_geo_'+id, n);
+const getVotes         = id => JSON.parse(localStorage.getItem('cr_vote_'+id) || '{"yes":0,"no":0,"voted":false}');
+const setVotes         = (id,v) => localStorage.setItem('cr_vote_'+id, JSON.stringify(v));
+const getWeatherCache  = id => { try { const r=JSON.parse(localStorage.getItem('cr_wx_'+id)||'null'); return r&&(Date.now()-r.ts<30*60*1000)?r:null; } catch{return null;} };
+const setWeatherCache  = (id,d) => localStorage.setItem('cr_wx_'+id, JSON.stringify({...d,ts:Date.now()}));
+
+const COURTS_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+function getCourtsCache() {
+  try {
+    const raw = localStorage.getItem('courtradar_courts_cache');
+    if (!raw) return null;
+    const { ts, courts } = JSON.parse(raw);
+    if (Date.now() - ts > COURTS_CACHE_TTL) return null;
+    return courts;
+  } catch { return null; }
+}
+function setCourtsCache(courts) {
+  try {
+    localStorage.setItem('courtradar_courts_cache', JSON.stringify({ ts: Date.now(), courts }));
+  } catch (e) { /* storage full — skip silently */ }
+}
+
+function isCourtHidden(id) { const v=getVotes(id); return v.no>=2; }
+function allCourts() {
+  return [...(fetchedCourts || []), ...getCustomCourts()].filter(c => !isCourtHidden(c.id));
+}
+function genId()     { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+function getActiveRun(courtId) { return getRuns().find(r => r.courtId === courtId) || null; }
+function getMyRun(profile)     { if (!profile) return null; return getRuns().find(r => r.userId === profile.id) || null; }
+
+// ── EXPIRE RUNS ────────────────────────────────
+function expireRuns() {
+  const now = Date.now();
+  const all = getRuns();
+  const valid = [], expired = [];
+  for (const r of all) {
+    (now - r.startedAt < TWO_HOURS ? valid : expired).push(r);
+  }
+  setRuns(valid);
+
+  // Clear heading-there lists for expired runs
+  expired.forEach(r => localStorage.removeItem('cr_ht_' + r.courtId));
+
+  // Queue rating for the current user's expired run
+  const profile = getProfile();
+  if (profile && !localStorage.getItem('cr_pending_rating')) {
+    const mine = expired.find(r => r.userId === profile.id);
+    if (mine) {
+      localStorage.setItem('cr_pending_rating', JSON.stringify({
+        courtId: mine.courtId, courtName: mine.courtName
+      }));
+    }
+  }
+}
+
+// ── DISTANCE ──────────────────────────────────
+function distanceMi(lat1,lng1,lat2,lng2) {
+  const R=3958.8, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+// ── MAP INIT ───────────────────────────────────
+function initMap() {
+  map = L.map('map', { zoomControl:true, attributionControl:false }).setView(BOCA, 13);
+  const isLightAtInit = document.body.classList.contains('light-mode');
+  tileLayer = L.tileLayer(
+    isLightAtInit
+      ? 'https://cartodb-basemaps-{s}.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png'
+      : 'https://cartodb-basemaps-{s}.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png',
+    { subdomains:'abcd', maxZoom:19 }
+  ).addTo(map);
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(pos => {
+      userLocation = [pos.coords.latitude, pos.coords.longitude];
+      map.setView(userLocation, 14);
+      L.circleMarker(userLocation, {
+        radius:8, fillColor:'#4A90E2', color:'#fff', weight:2, fillOpacity:1
+      }).addTo(map).bindPopup('You are here');
+
+      // Use cache if fresh — makes repeat visits instant
+      const cached = getCourtsCache();
+      if (cached) {
+        fetchedCourts = cached;
+        applyCachedGeoNames(fetchedCourts);
+        lastFetchCenter = [userLocation[0], userLocation[1]];
+        sessionFetchedKeys.add(sessionKey(userLocation[0], userLocation[1]));
+        renderAllMarkers();
+        updateNoRunsCard();
+      } else {
+        fetchNearbyCourts(userLocation[0], userLocation[1]);
+      }
+    }, () => {
+      userLocation = null;
+      // No location — still show cached courts if available
+      const cached = getCourtsCache();
+      if (cached) {
+        fetchedCourts = cached;
+        applyCachedGeoNames(fetchedCourts);
+        renderAllMarkers();
+      }
+      updateNoRunsCard();
+    });
+  }
+
+  map.on('moveend', () => {
+    clearTimeout(panFetchTimer);
+    panFetchTimer = setTimeout(() => {
+      const c = map.getCenter();
+      if (!lastFetchCenter || distanceMi(c.lat, c.lng, lastFetchCenter[0], lastFetchCenter[1]) > 3) {
+        fetchNearbyCourts(c.lat, c.lng);
+      }
+    }, 400);
+  });
+
+  map.on('contextmenu', e => promptAddCourt(e.latlng));
+  map.on('click', () => { if (searchOpen) closeSearch(); });
+
+  const mc = map.getContainer();
+  mc.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    longPressTimer = setTimeout(() => {
+      const rect = mc.getBoundingClientRect();
+      const pt = map.containerPointToLatLng(L.point(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top));
+      promptAddCourt(pt);
+    }, 600);
+  }, { passive:true });
+  mc.addEventListener('touchend',  () => clearTimeout(longPressTimer), { passive:true });
+  mc.addEventListener('touchmove', () => clearTimeout(longPressTimer), { passive:true });
+
+  renderAllMarkers();
+}
+
+// ── MARKERS ────────────────────────────────────
+function makeIcon(court) {
+  const run = getActiveRun(court.id);
+  const active = !!run;
+  const badgeBg = (run && run.skillLevel) ? SKILL_COLORS[run.skillLevel] : '#FF6B00';
+  const badge = active ? `<div class="badge" style="background:${badgeBg}">${run.playerCount}</div>` : '';
+  const html = `<div class="court-marker ${active?'active':'inactive'}">🏀${badge}</div>`;
+  return L.divIcon({ html, className:'', iconSize:[36,36], iconAnchor:[18,18] });
+}
+
+function renderAllMarkers() {
+  allCourts().forEach(court => {
+    if (markers[court.id]) {
+      markers[court.id].setIcon(makeIcon(court));
+    } else {
+      const m = L.marker([court.lat, court.lng], { icon:makeIcon(court) }).addTo(map);
+      m.on('click', () => openSheet(court.id));
+      markers[court.id] = m;
+    }
+  });
+}
+
+function refreshMarkers() {
+  expireRuns();
+  checkPendingRating();
+  renderAllMarkers();
+  updateActiveRunCard();
+  updateNoRunsCard();
+}
+
+// ── EMPTY STATE CARD ───────────────────────────
+function updateNoRunsCard() {
+  const ref = userLocation || BOCA;
+  const runs = getRuns();
+  const hasNearbyActive = allCourts().some(c =>
+    distanceMi(ref[0], ref[1], c.lat, c.lng) <= NEARBY_RADIUS_MI && !!getActiveRun(c.id)
+  );
+  const card = document.getElementById('no-runs-card');
+  card.classList.toggle('visible', !hasNearbyActive);
+}
+
+// ── BOTTOM SHEET ───────────────────────────────
+function openSheet(courtId) {
+  activeCourtId = courtId;
+  const court = allCourts().find(c => c.id === courtId);
+  if (!court) return;
+
+  const profile = getProfile();
+  const run = getActiveRun(courtId);
+
+  // Court photo
+  const photo = getCourtPhoto(courtId);
+  const photoEl = document.getElementById('sheet-photo');
+  if (photo) { photoEl.src = photo; photoEl.style.display = 'block'; }
+  else { photoEl.style.display = 'none'; }
+
+  document.getElementById('sheet-court-name').textContent = court.name;
+
+  const distEl = document.getElementById('sheet-dist');
+  if (userLocation) {
+    const d = distanceMi(userLocation[0], userLocation[1], court.lat, court.lng);
+    distEl.textContent = d < 0.1 ? 'You are here' : `${d.toFixed(1)} mi away`;
+  } else {
+    distEl.textContent = 'Boca Raton, FL';
+  }
+
+  const liveInd = document.getElementById('sheet-live-indicator');
+  liveInd.style.display = run ? 'flex' : 'none';
+
+  const runInfo    = document.getElementById('sheet-run-info');
+  const skillEl    = document.getElementById('sri-skill');
+  const gametypeEl = document.getElementById('sri-gametype');
+  const headingEl  = document.getElementById('sri-heading');
+
+  // Heading-there list (computed once)
+  const headingList   = run ? getHeadingThere(courtId) : [];
+  const alreadyHeading = !!(profile && headingList.includes(profile.id));
+
+  if (run) {
+    runInfo.style.display = 'block';
+    document.getElementById('sri-who').textContent = `Started by ${run.username}`;
+    const ago   = Math.round((Date.now() - run.startedAt) / 60000);
+    const expIn = Math.round((TWO_HOURS - (Date.now() - run.startedAt)) / 60000);
+    document.getElementById('sri-detail').textContent = `${ago < 1 ? 'Just now' : ago + 'm ago'} · expires in ${expIn}m`;
+
+    const maxLabel = run.maxPlayers ? `/${run.maxPlayers}` : '';
+    document.getElementById('sri-players').textContent = `${run.playerCount}${maxLabel} player${run.playerCount !== 1 ? 's' : ''} running 🏃`;
+
+    // Skill badge
+    if (run.skillLevel) {
+      const col = SKILL_COLORS[run.skillLevel];
+      skillEl.style.display = 'inline-block';
+      skillEl.textContent   = run.skillLevel;
+      skillEl.style.color   = col;
+      skillEl.style.borderColor = col;
+      skillEl.style.background  = col + '22';
+    } else { skillEl.style.display = 'none'; }
+
+    // Game type badge
+    if (run.gameType) {
+      gametypeEl.style.display = 'inline-block';
+      gametypeEl.textContent   = run.gameType;
+    } else { gametypeEl.style.display = 'none'; }
+
+    // Heading-there count
+    if (headingList.length > 0) {
+      headingEl.style.display = 'block';
+      headingEl.textContent = `${run.playerCount} playing · ${headingList.length} on the way 🚗`;
+    } else { headingEl.style.display = 'none'; }
+  } else {
+    runInfo.style.display    = 'none';
+    skillEl.style.display    = 'none';
+    gametypeEl.style.display = 'none';
+    headingEl.style.display  = 'none';
+  }
+
+  // Main button
+  const isFull = !!(run && run.maxPlayers && run.playerCount >= run.maxPlayers);
+  const btn = document.getElementById('sheet-main-btn');
+  btn.className = 'btn-primary';
+  btn.disabled  = false;
+  btn.style.background = '';
+  btn.style.color      = '';
+  btn.style.cursor     = '';
+
+  if (!run) {
+    btn.textContent = "I'M RUNNING HERE 🏀"; btn.classList.add('btn-orange');
+  } else if (run.userId === profile?.id) {
+    btn.textContent = 'END MY RUN'; btn.classList.add('btn-red');
+  } else if (isFull) {
+    btn.textContent = 'COURT IS FULL';
+    btn.style.background = 'var(--border)';
+    btn.style.color      = 'var(--muted)';
+    btn.style.cursor     = 'not-allowed';
+    btn.disabled = true;
+    btn.classList.add('btn-primary');
+  } else {
+    btn.textContent = 'JOIN RUN 🏀'; btn.classList.add('btn-green');
+  }
+
+  // Fav button
+  const isFav = getFavorites().includes(courtId);
+  document.getElementById('sheet-fav-btn').textContent = isFav ? '★ Remove from Favorites' : '⭐ Add to Favorites';
+
+  // Action buttons visibility
+  const headingBtn = document.getElementById('sheet-heading-btn');
+  const shareBtn   = document.getElementById('sheet-share-btn');
+  headingBtn.style.display = (run && run.userId !== profile?.id && !alreadyHeading) ? 'block' : 'none';
+  shareBtn.style.display   = run ? 'block' : 'none';
+
+  // Verification prompt — only for unnamed/generic courts, only if not already voted
+  const verifyEl = document.getElementById('sheet-verify');
+  const votes    = getVotes(courtId);
+  const isGenericName = court.name === 'Basketball Court' || court.name.startsWith('Basketball Court ·');
+  verifyEl.style.display = (isGenericName && !votes.voted && !court.custom) ? 'block' : 'none';
+
+  // Weather
+  fetchCourtWeather(courtId, court.lat, court.lng);
+
+  renderCourtInfo(courtId);
+
+  document.getElementById('sheet-overlay').style.display = 'block';
+  requestAnimationFrame(() => {
+    document.getElementById('sheet-overlay').classList.add('visible');
+    document.getElementById('bottom-sheet').classList.add('open');
+  });
+}
+
+function closeSheet() {
+  document.getElementById('sheet-overlay').classList.remove('visible');
+  document.getElementById('bottom-sheet').classList.remove('open');
+  setTimeout(() => { document.getElementById('sheet-overlay').style.display = 'none'; }, 350);
+  activeCourtId = null;
+}
+
+function openActiveRunSheet() {
+  const myRun = getMyRun(getProfile());
+  if (myRun) openSheet(myRun.courtId);
+}
+
+// ── COURT INFO SECTION ─────────────────────────
+function avgRating(ratings, key) {
+  const vals = (ratings || []).map(r => r[key]).filter(v => v > 0);
+  return vals.length ? vals.reduce((a,b) => a+b, 0) / vals.length : 0;
+}
+
+function starsHTML(avg, count) {
+  if (!count || avg === 0) return `<span style="color:var(--muted);font-size:0.78rem">No ratings yet</span>`;
+  const filled = Math.round(avg);
+  return `<span style="color:#FFD700">${'★'.repeat(filled)}</span><span style="color:#2a2a2a">${'★'.repeat(5-filled)}</span> <span style="color:var(--muted);font-size:0.75rem">(${avg.toFixed(1)})</span>`;
+}
+
+function getBestTime(hist) {
+  if ((hist || []).length < 2) return null;
+  const counts = new Array(24).fill(0);
+  hist.forEach(r => { if (r.hour !== undefined) counts[r.hour]++; });
+  const max = Math.max(...counts);
+  if (!max) return null;
+  const h = counts.indexOf(max);
+  const fmt = n => `${n%12||12}${n>=12?'pm':'am'}`;
+  return `${fmt(h)} – ${fmt((h+2)%24)}`;
+}
+
+function renderCourtInfo(courtId) {
+  const d = getCourtData(courtId);
+  const r = d.ratings || [], hist = d.runHistory || [];
+  document.getElementById('sci-surface').innerHTML  = starsHTML(avgRating(r,'surface'), r.length);
+  document.getElementById('sci-lighting').innerHTML = starsHTML(avgRating(r,'lighting'), r.length);
+  document.getElementById('sci-rim').innerHTML      = starsHTML(avgRating(r,'rim'), r.length);
+  const best = getBestTime(hist);
+  document.getElementById('sci-meta').innerHTML =
+    `${hist.length} total run${hist.length!==1?'s':''} recorded` +
+    (best ? ` &nbsp;·&nbsp; Usually active: ${best}` : '');
+}
+
+// ── MAIN BUTTON ────────────────────────────────
+function handleMainBtn() {
+  const profile = getProfile();
+  if (!profile) { showUsernameOverlay(); return; }
+
+  const run = getActiveRun(activeCourtId);
+  const myRun = getMyRun(profile);
+
+  if (!run) {
+    if (myRun) { showToast('End your current run first'); return; }
+    openSlider();
+  } else if (run.userId === profile.id) {
+    setRuns(getRuns().filter(r => r.courtId !== activeCourtId));
+    closeSheet(); refreshMarkers(); showToast('Your run has ended');
+  } else {
+    setRuns(getRuns().map(r => r.courtId === activeCourtId ? {...r, playerCount:r.playerCount+1} : r));
+    closeSheet(); refreshMarkers(); showToast('Joined the run!');
+  }
+}
+
+// ── SLIDER ─────────────────────────────────────
+function openSlider() {
+  document.getElementById('player-slider').value = 1;
+  document.getElementById('slider-count').textContent = '1';
+  document.getElementById('max-players-input').value = 10;
+  selectedSkill = 'Casual';
+  selectedGameType = '5v5 Fullcourt';
+  document.querySelectorAll('.skill-pill').forEach(p => {
+    p.classList.toggle('selected', p.dataset.skill === 'Casual');
+  });
+  document.querySelectorAll('.gametype-pill').forEach(p => {
+    p.classList.toggle('selected', p.dataset.gt === '5v5 Fullcourt');
+  });
+  document.getElementById('slider-overlay').classList.add('visible');
+}
+
+function closeSlider() { document.getElementById('slider-overlay').classList.remove('visible'); }
+
+function selectSkill(btn) {
+  document.querySelectorAll('.skill-pill').forEach(p => p.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedSkill = btn.dataset.skill;
+}
+
+function confirmRun() {
+  const profile = getProfile();
+  const playerCount = parseInt(document.getElementById('player-slider').value);
+  const maxPlayers  = parseInt(document.getElementById('max-players-input').value) || 10;
+  const court = allCourts().find(c => c.id === activeCourtId);
+  if (!court || !profile) return;
+
+  const now = Date.now();
+  const newRun = {
+    courtId: court.id, courtName: court.name, playerCount,
+    startedAt: now, userId: profile.id, username: profile.username,
+    skillLevel: selectedSkill,
+    gameType: selectedGameType,
+    maxPlayers,
+  };
+
+  setRuns([...getRuns(), newRun]);
+  incTotalRuns();
+
+  // Save activity entry
+  const activity = getActivity();
+  activity.unshift({
+    courtName: court.name, courtId: court.id,
+    gameType: selectedGameType, skill: selectedSkill,
+    playerCount, maxPlayers, startedAt: now,
+  });
+  if (activity.length > 10) activity.length = 10;
+  setActivity(activity);
+
+  // Clear any stale heading-there list for this court (fresh run)
+  localStorage.removeItem('cr_ht_' + court.id);
+
+  // Save court history entry
+  const cd = getCourtData(court.id);
+  cd.runHistory = cd.runHistory || [];
+  cd.runHistory.push({ startedAt:now, hour:new Date(now).getHours(), userId:profile.id });
+  saveCourtData(court.id, cd);
+
+  // Streak & badges
+  updateStreak();
+  checkBadges(newRun, profile);
+
+  closeSlider(); closeSheet(); refreshMarkers();
+  showToast(`Run started! ${playerCount} player${playerCount!==1?'s':''} 🏀`);
+  notifyNearby(court);
+}
+
+// ── THEME ──────────────────────────────────────
+function initTheme() {
+  const theme = localStorage.getItem('courtradar_theme') || 'dark';
+  if (theme === 'light') {
+    document.body.classList.add('light-mode');
+    const btn = document.getElementById('theme-btn');
+    if (btn) btn.textContent = '☀️';
+  }
+}
+
+function toggleTheme() {
+  document.body.classList.add('theme-transitioning');
+  const isLight = document.body.classList.toggle('light-mode');
+  localStorage.setItem('courtradar_theme', isLight ? 'light' : 'dark');
+  document.getElementById('theme-btn').textContent = isLight ? '☀️' : '🌙';
+
+  if (tileLayer && map) {
+    const newUrl = isLight
+      ? 'https://cartodb-basemaps-{s}.global.ssl.fastly.net/light_all/{z}/{x}/{y}.png'
+      : 'https://cartodb-basemaps-{s}.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png';
+    map.removeLayer(tileLayer);
+    tileLayer = L.tileLayer(newUrl, { subdomains:'abcd', maxZoom:19 }).addTo(map);
+  }
+
+  setTimeout(() => document.body.classList.remove('theme-transitioning'), 350);
+}
+
+// ── GAME TYPE ──────────────────────────────────
+function selectGameType(btn) {
+  document.querySelectorAll('.gametype-pill').forEach(p => p.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedGameType = btn.dataset.gt;
+}
+
+// ── HEADING THERE ──────────────────────────────
+function headingThere() {
+  const profile = getProfile();
+  if (!profile) { showUsernameOverlay(); return; }
+  const list = getHeadingThere(activeCourtId);
+  if (list.includes(profile.id)) { showToast("You're already on the way! 🚗"); return; }
+  list.push(profile.id);
+  setHeadingThere(activeCourtId, list);
+  showToast("Marked as heading there 🚗");
+  // Update display in sheet
+  const run = getActiveRun(activeCourtId);
+  if (run) {
+    const headingEl = document.getElementById('sri-heading');
+    headingEl.style.display = 'block';
+    headingEl.textContent = `${run.playerCount} playing · ${list.length} on the way 🚗`;
+  }
+  document.getElementById('sheet-heading-btn').style.display = 'none';
+}
+
+// ── SHARE RUN ──────────────────────────────────
+function shareRun() {
+  const court = allCourts().find(c => c.id === activeCourtId);
+  const run   = getActiveRun(activeCourtId);
+  if (!court || !run) return;
+  const spotsLeft = run.maxPlayers ? Math.max(0, run.maxPlayers - run.playerCount) : '?';
+  const msg = `🏀 There's a run at ${court.name} right now!\n${run.gameType || '5v5 Fullcourt'} · ${run.skillLevel} · ${run.playerCount} players\n${spotsLeft} spots left\nOpen CourtRadar to join 👇\nhttp://localhost:3000`;
+  if (navigator.share) {
+    navigator.share({ title: 'CourtRadar — Run Alert 🏀', text: msg }).catch(() => {});
+  } else {
+    navigator.clipboard.writeText(msg)
+      .then(() => showToast('Copied to clipboard! 📋'))
+      .catch(() => showToast('Share not supported on this device'));
+  }
+}
+
+// ── DIRECTIONS ─────────────────────────────────
+function getDirections() {
+  const court = allCourts().find(c => c.id === activeCourtId);
+  if (!court) return;
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${court.lat},${court.lng}&travelmode=driving`, '_blank');
+}
+
+// ── COURT PHOTO ────────────────────────────────
+function addCourtPhoto() {
+  document.getElementById('photo-file-input').click();
+}
+
+function handlePhotoSelected(file) {
+  if (!file || !activeCourtId) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW  = 800;
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width  = Math.round(img.width  * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const b64 = canvas.toDataURL('image/jpeg', 0.8);
+      setCourtPhoto(activeCourtId, b64);
+      const photoEl = document.getElementById('sheet-photo');
+      photoEl.src   = b64;
+      photoEl.style.display = 'block';
+      showToast('Photo saved! 📸');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── ACTIVITY FEED ──────────────────────────────
+function renderActivityFeed() {
+  const feed = document.getElementById('activity-feed');
+  if (!feed) return;
+  const activity = getActivity();
+  if (!activity.length) {
+    feed.innerHTML = '<div class="activity-empty">No runs yet — get out there! 🏀</div>';
+    return;
+  }
+  feed.innerHTML = '';
+  activity.forEach(a => {
+    const d       = new Date(a.startedAt);
+    const dateStr = d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+    const timeStr = d.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true });
+    const el      = document.createElement('div');
+    el.className  = 'activity-item';
+    el.innerHTML  = `
+      <div class="ai-court">${a.courtName}</div>
+      <div class="ai-meta">${dateStr} at ${timeStr} &nbsp;·&nbsp; ${a.gameType || '5v5 Fullcourt'} &nbsp;·&nbsp; ${a.skill} &nbsp;·&nbsp; ${a.playerCount}p</div>
+    `;
+    feed.appendChild(el);
+  });
+}
+
+// ── ACTIVE RUN CARD ────────────────────────────
+function updateActiveRunCard() {
+  const myRun = getMyRun(getProfile());
+  const card  = document.getElementById('active-run-card');
+  if (!myRun) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  document.getElementById('arc-court-name').textContent = `${myRun.courtName} · ${myRun.playerCount} player${myRun.playerCount!==1?'s':''}`;
+  const expMin = Math.round((TWO_HOURS - (Date.now() - myRun.startedAt)) / 60000);
+  document.getElementById('arc-expires').textContent = `expires in ${expMin}m`;
+  // Mini profile photo
+  const avatarEl = document.getElementById('arc-avatar');
+  const photo    = getProfilePhoto();
+  const profile  = getProfile();
+  if (photo) {
+    avatarEl.innerHTML = `<img src="${photo}" alt="avatar">`;
+  } else {
+    const initial = profile?.fullName?.[0] || profile?.username?.[0] || '?';
+    avatarEl.textContent = initial.toUpperCase();
+  }
+}
+
+// ── FAVORITES ──────────────────────────────────
+function toggleFavorite() {
+  const favs = getFavorites();
+  const idx = favs.indexOf(activeCourtId);
+  if (idx === -1) {
+    favs.push(activeCourtId);
+    showToast('Added to Favorites ⭐');
+    document.getElementById('sheet-fav-btn').textContent = '★ Remove from Favorites';
+  } else {
+    favs.splice(idx, 1);
+    showToast('Removed from Favorites');
+    document.getElementById('sheet-fav-btn').textContent = '⭐ Add to Favorites';
+  }
+  setFavorites(favs);
+  updateProfileScreen();
+}
+
+function renderFavorites() {
+  const favIds = getFavorites();
+  const container = document.getElementById('favorites-list');
+  if (!favIds.length) {
+    container.innerHTML = `<div class="empty-state"><div class="es-icon">⭐</div><p>No favorites yet.<br>Tap a court and save it here.</p></div>`;
+    return;
+  }
+  container.innerHTML = '';
+  favIds.forEach(id => {
+    const court = allCourts().find(c => c.id === id);
+    if (!court) return;
+    const run = getActiveRun(id);
+    const dist = userLocation ? distanceMi(userLocation[0],userLocation[1],court.lat,court.lng).toFixed(1)+' mi' : 'Boca Raton';
+    const el = document.createElement('div');
+    el.className = 'court-list-item';
+    el.innerHTML = `
+      <div class="cli-icon ${run?'live':''}">🏀</div>
+      <div class="cli-info"><div class="cli-name">${court.name}</div><div class="cli-sub">${dist} away</div></div>
+      ${run ? `<div class="cli-badge">LIVE · ${run.playerCount}p</div>` : ''}
+    `;
+    el.onclick = () => { switchTab('map'); setTimeout(() => { map.setView([court.lat,court.lng],15); openSheet(court.id); }, 300); };
+    container.appendChild(el);
+  });
+}
+
+// ── STREAK ─────────────────────────────────────
+function updateStreak() {
+  const today = new Date().toDateString();
+  const data = JSON.parse(localStorage.getItem('cr_streak') || '{"count":0,"lastDate":null}');
+  if (data.lastDate === today) return;
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  data.count = (data.lastDate === yesterday) ? (data.count || 0) + 1 : 1;
+  data.lastDate = today;
+  localStorage.setItem('cr_streak', JSON.stringify(data));
+}
+
+function getStreakCount() {
+  const data = JSON.parse(localStorage.getItem('cr_streak') || '{"count":0,"lastDate":null}');
+  if (!data.lastDate) return 0;
+  const today = new Date().toDateString();
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  if (data.lastDate !== today && data.lastDate !== yesterday) return 0;
+  return data.count || 0;
+}
+
+// ── BADGES ─────────────────────────────────────
+const BADGE_DEFS = [
+  { id:'first-run',     emoji:'🏀', name:'First Run',      check:(r,p) => getTotalRuns() >= 1 },
+  { id:'on-fire',       emoji:'🔥', name:'On Fire',         check:(r,p) => getStreakCount() >= 3 },
+  { id:'court-regular', emoji:'📍', name:'Court Regular',   check:(r,p) => r && getCourtRunsForUser(r.courtId,p.id) >= 5 },
+  { id:'night-owl',     emoji:'🌙', name:'Night Owl',       check:(r,p) => r && new Date(r.startedAt).getHours() >= 21 },
+  { id:'early-bird',    emoji:'☀️', name:'Early Bird',      check:(r,p) => r && new Date(r.startedAt).getHours() < 8 },
+  { id:'grinder',       emoji:'💪', name:'Grinder',         check:(r,p) => getTotalRuns() >= 10 },
+  { id:'legend',        emoji:'👑', name:'Legend',          check:(r,p) => getTotalRuns() >= 50 },
+];
+
+function getCourtRunsForUser(courtId, userId) {
+  return (getCourtData(courtId).runHistory || []).filter(r => r.userId === userId).length;
+}
+
+function checkBadges(run, profile) {
+  const earned = getBadgesEarned();
+  const newOnes = [];
+  BADGE_DEFS.forEach(b => {
+    if (!earned.includes(b.id) && b.check(run, profile)) {
+      earned.push(b.id); newOnes.push(b);
+    }
+  });
+  if (newOnes.length) {
+    setBadgesEarned(earned);
+    newOnes.forEach((b, i) => setTimeout(() => showToast(`Badge unlocked: ${b.name} ${b.emoji}`), i * 2800 + 600));
+  }
+}
+
+function renderBadges() {
+  const earned = getBadgesEarned();
+  const grid = document.getElementById('badges-grid');
+  grid.innerHTML = '';
+  BADGE_DEFS.forEach(b => {
+    const isEarned = earned.includes(b.id);
+    const el = document.createElement('div');
+    el.className = `badge-item ${isEarned ? 'earned' : 'unearned'}`;
+    el.innerHTML = `<span class="badge-emoji">${b.emoji}</span><span class="badge-name">${isEarned?'':'🔒 '}${b.name}</span>`;
+    grid.appendChild(el);
+  });
+}
+
+// ── PROFILE SCREEN ─────────────────────────────
+const POS_FULL = { PG:'Point Guard', SG:'Shooting Guard', SF:'Small Forward', PF:'Power Forward', C:'Center' };
+
+function fmtHeight(ft, inches) { return ft ? `${ft}'${inches ?? 0}"` : '—'; }
+
+function updateProfileScreen() {
+  const profile = getProfile();
+  if (!profile) return;
+
+  document.getElementById('prof-name').textContent = profile.fullName || profile.username;
+  document.getElementById('prof-handle').textContent = `@${profile.username}`;
+  document.getElementById('prof-pos-badge').textContent = profile.position ? `${profile.position} · ${POS_FULL[profile.position]}` : 'No position set';
+
+  // Profile photo
+  const photoCircle = document.getElementById('prof-photo-circle');
+  const photoInitial = document.getElementById('prof-photo-initial');
+  const profilePhoto = getProfilePhoto();
+  if (profilePhoto) {
+    photoCircle.innerHTML = `<img src="${profilePhoto}" alt="Profile photo">`;
+  } else {
+    const initial = (profile.fullName || profile.username || '?')[0].toUpperCase();
+    photoCircle.innerHTML = `<span id="prof-photo-initial">${initial}</span>`;
+  }
+  document.getElementById('prof-height').textContent = fmtHeight(profile.heightFt, profile.heightIn);
+  document.getElementById('prof-weight').textContent = profile.weight ? `${profile.weight} lbs` : '—';
+  document.getElementById('prof-runs').textContent = getTotalRuns();
+  document.getElementById('prof-favs').textContent = getFavorites().length;
+  document.getElementById('prof-streak').textContent = getStreakCount();
+
+  document.getElementById('edit-username').value = profile.username || '';
+  document.getElementById('edit-fullname').value = profile.fullName || '';
+  document.getElementById('edit-weight').value   = profile.weight || '';
+  if (profile.heightFt) document.getElementById('edit-height-ft').value = profile.heightFt;
+  if (profile.heightIn !== undefined) document.getElementById('edit-height-in').value = profile.heightIn;
+  document.querySelectorAll('#edit-pos-selector .pos-pill').forEach(p => {
+    p.classList.toggle('selected', p.dataset.pos === profile.position);
+  });
+
+  renderBadges();
+  renderActivityFeed();
+}
+
+function saveProfile() {
+  const profile = getProfile();
+  const username = document.getElementById('edit-username').value.trim();
+  const fullName = document.getElementById('edit-fullname').value.trim();
+  if (!username) { showToast('Username is required'); return; }
+  if (!fullName) { showToast('Full name is required'); return; }
+  const selPill = document.querySelector('#edit-pos-selector .pos-pill.selected');
+  profile.username = username;
+  profile.fullName = fullName;
+  profile.weight   = parseInt(document.getElementById('edit-weight').value) || null;
+  profile.heightFt = parseInt(document.getElementById('edit-height-ft').value) || null;
+  profile.heightIn = parseInt(document.getElementById('edit-height-in').value) || 0;
+  profile.position = selPill ? selPill.dataset.pos : profile.position;
+  setProfile(profile);
+  updateProfileScreen();
+  showToast('Profile saved ✓');
+}
+
+// ── POSITION PILL ──────────────────────────────
+function selectPos(btn, context) {
+  const sel = context === 'uc' ? '#uc-pos-selector .uc-pos-pill' : '#edit-pos-selector .pos-pill';
+  document.querySelectorAll(sel).forEach(p => p.classList.remove('selected'));
+  btn.classList.add('selected');
+}
+
+// ── ONBOARDING ─────────────────────────────────
+function showUsernameOverlay() {
+  document.getElementById('username-overlay').classList.add('visible');
+  setTimeout(() => document.getElementById('username-input').focus(), 100);
+}
+
+function setUsername() {
+  const username = document.getElementById('username-input').value.trim();
+  const fullName = document.getElementById('fullname-input').value.trim();
+  const weight   = document.getElementById('weight-input').value.trim();
+  const heightFt = document.getElementById('height-ft-input').value;
+  const heightIn = document.getElementById('height-in-input').value;
+  const selPill  = document.querySelector('#uc-pos-selector .uc-pos-pill.selected');
+
+  if (!username) { showToast('Username is required'); return; }
+  if (!fullName) { showToast('Full name is required'); return; }
+  if (!heightFt) { showToast('Please enter your height'); return; }
+  if (!weight)   { showToast('Please enter your weight'); return; }
+  if (!selPill)  { showToast('Please select your position'); return; }
+
+  const profile = {
+    id: genId(), username, fullName,
+    weight: parseInt(weight),
+    heightFt: parseInt(heightFt),
+    heightIn: heightIn !== '' ? parseInt(heightIn) : 0,
+    position: selPill.dataset.pos,
+  };
+  setProfile(profile);
+  document.getElementById('username-overlay').classList.remove('visible');
+  requestNotifPermission();
+  updateProfileScreen();
+
+  if (!localStorage.getItem('courtradar_onboarded')) {
+    setTimeout(() => showWalkthrough(), 300);
+  } else {
+    showToast(`Welcome, ${fullName}! 🏀`);
+  }
+}
+
+// ── WALKTHROUGH ────────────────────────────────
+function showWalkthrough() {
+  wtCurrentScreen = 0;
+  updateWtScreen();
+  document.getElementById('walkthrough-overlay').classList.add('visible');
+}
+
+function updateWtScreen() {
+  const screens = document.querySelectorAll('.wt-screen');
+  const dots    = document.querySelectorAll('.wt-dot');
+  screens.forEach((s,i) => s.classList.toggle('active', i === wtCurrentScreen));
+  dots.forEach((d,i)    => d.classList.toggle('active', i === wtCurrentScreen));
+  document.getElementById('wt-next-btn').textContent = wtCurrentScreen === 2 ? "LET'S BALL 🏀" : 'NEXT →';
+}
+
+function walkthroughNext() {
+  if (wtCurrentScreen < 2) { wtCurrentScreen++; updateWtScreen(); }
+  else closeWalkthrough();
+}
+
+function closeWalkthrough() {
+  localStorage.setItem('courtradar_onboarded', 'true');
+  document.getElementById('walkthrough-overlay').classList.remove('visible');
+  const p = getProfile();
+  showToast(`Welcome, ${p ? p.fullName : 'baller'}! 🏀`);
+}
+
+// ── RATING PROMPT ──────────────────────────────
+function checkPendingRating() {
+  if (ratingOpen) return;
+  const pending = localStorage.getItem('cr_pending_rating');
+  if (pending) {
+    const { courtId, courtName } = JSON.parse(pending);
+    showRatingPrompt(courtId, courtName);
+  }
+}
+
+function showRatingPrompt(courtId, courtName) {
+  ratingOpen = true;
+  ratingValues = { surface:0, lighting:0, rim:0 };
+  document.getElementById('rating-court-name').textContent = courtName;
+  document.querySelectorAll('.star-btn').forEach(s => s.classList.remove('filled'));
+  document.getElementById('rating-overlay').classList.add('open');
+}
+
+function closeRatingPrompt() {
+  ratingOpen = false;
+  localStorage.removeItem('cr_pending_rating');
+  document.getElementById('rating-overlay').classList.remove('open');
+}
+
+function selectStar(btn) {
+  const container = btn.closest('.stars-input');
+  const cat = container.dataset.cat;
+  const val = parseInt(btn.dataset.val);
+  ratingValues[cat] = val;
+  container.querySelectorAll('.star-btn').forEach((s,i) => s.classList.toggle('filled', i < val));
+}
+
+function submitRating() {
+  const pending = JSON.parse(localStorage.getItem('cr_pending_rating') || 'null');
+  if (!pending) { closeRatingPrompt(); return; }
+  const d = getCourtData(pending.courtId);
+  d.ratings = d.ratings || [];
+  d.ratings.push({
+    surface:  ratingValues.surface  || 3,
+    lighting: ratingValues.lighting || 3,
+    rim:      ratingValues.rim      || 3,
+    timestamp: Date.now(),
+  });
+  saveCourtData(pending.courtId, d);
+  closeRatingPrompt();
+  showToast('Rating saved! Thanks 🙏');
+}
+
+// ── ADD CUSTOM COURT ───────────────────────────
+function promptAddCourt(latlng) {
+  addCourtLatLng = latlng;
+  document.getElementById('addcourt-name').value = '';
+  document.getElementById('addcourt-overlay').classList.add('visible');
+  setTimeout(() => document.getElementById('addcourt-name').focus(), 100);
+}
+
+function closeAddCourt() {
+  document.getElementById('addcourt-overlay').classList.remove('visible');
+  addCourtLatLng = null;
+}
+
+function confirmAddCourt() {
+  const name = document.getElementById('addcourt-name').value.trim();
+  if (!name) { showToast('Enter a court name'); return; }
+  const newCourt = { id:'custom-'+genId(), name, lat:addCourtLatLng.lat, lng:addCourtLatLng.lng, custom:true };
+  setCustomCourts([...getCustomCourts(), newCourt]);
+  closeAddCourt(); renderAllMarkers();
+  showToast(`"${name}" added! 📍`);
+  setTimeout(() => openSheet(newCourt.id), 300);
+}
+
+document.getElementById('addcourt-name').addEventListener('keydown', e => { if (e.key==='Enter') confirmAddCourt(); });
+
+// ── NOTIFICATIONS ──────────────────────────────
+function requestNotifPermission() {
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+}
+
+function notifyNearby(court) {
+  if (!userLocation || Notification.permission !== 'granted') return;
+  const d = distanceMi(userLocation[0], userLocation[1], court.lat, court.lng);
+  if (d <= NOTIFY_RADIUS_MI) {
+    new Notification('🏀 CourtRadar — Game is Live!', {
+      body: `A run just started at ${court.name} (${d.toFixed(1)} mi away)`,
+      icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🏀</text></svg>',
+    });
+  }
+}
+
+// ── COURT FETCH (Overpass API) ─────────────────
+function sessionKey(lat, lng) {
+  // ~0.1° resolution ≈ 6 miles — coarse enough to dedupe nearby pans
+  return `${Number(lat).toFixed(1)}_${Number(lng).toFixed(1)}`;
+}
+
+async function fetchNearbyCourts(lat, lng) {
+  const key = sessionKey(lat, lng);
+  if (isFetching || sessionFetchedKeys.has(key)) return;
+
+  isFetching = true;
+  lastFetchCenter = [lat, lng];
+  sessionFetchedKeys.add(key);
+  showToast('Finding courts near you... 🏀');
+  document.getElementById('map-spinner').classList.add('visible');
+
+  // 0.22° ≈ ~15 miles bounding box
+  const south = lat - 0.22, north = lat + 0.22;
+  const west  = lng - 0.22, east  = lng + 0.22;
+
+  const query = `[out:json][timeout:30];
+(
+  node["sport"="basketball"](${south},${west},${north},${east});
+  way["sport"="basketball"](${south},${west},${north},${east});
+  node["leisure"="pitch"]["sport"="basketball"](${south},${west},${north},${east});
+  way["leisure"="pitch"]["sport"="basketball"](${south},${west},${north},${east});
+);
+out center;`;
+
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(query),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    const newCourts = (data.elements || []).map(el => ({
+      id:   String(el.id),
+      name: el.tags?.name || 'Basketball Court',
+      lat:  el.center ? el.center.lat : el.lat,
+      lng:  el.center ? el.center.lon : el.lon,
+    })).filter(c => c.lat && c.lng);
+
+    if (fetchedCourts === null) fetchedCourts = [];
+    const existingIds = new Set(fetchedCourts.map(c => c.id));
+    const truly_new = newCourts.filter(c => !existingIds.has(c.id));
+    truly_new.forEach(c => fetchedCourts.push(c));
+
+    // Apply any already-cached geo names before rendering
+    applyCachedGeoNames(fetchedCourts);
+
+    // Persist to cache so next page load is instant
+    setCourtsCache(fetchedCourts);
+
+    renderAllMarkers();
+    updateNoRunsCard();
+
+    if (!newCourts.length && fetchedCourts.length === 0) {
+      showToast('No courts found nearby — try adding one!');
+    }
+
+    // Resolve generic names in background (batched, rate-limited)
+    if (truly_new.length) resolveCourtNames(truly_new);
+  } catch {
+    sessionFetchedKeys.delete(key); // allow retry on next pan
+
+    const cached = getCourtsCache();
+    if (cached) {
+      if (fetchedCourts === null) {
+        fetchedCourts = cached;
+        renderAllMarkers();
+        updateNoRunsCard();
+      }
+      showToast("Couldn't load courts — using saved courts");
+    } else {
+      showToast('No courts found nearby — try adding one!');
+    }
+  } finally {
+    isFetching = false;
+    document.getElementById('map-spinner').classList.remove('visible');
+  }
+}
+
+// ── SEARCH ─────────────────────────────────────
+function toggleSearch() {
+  if (searchOpen) { closeSearch(); return; }
+  searchOpen = true;
+  document.getElementById('search-bar').classList.add('open');
+  setTimeout(() => document.getElementById('search-input').focus(), 280);
+}
+
+function closeSearch() {
+  searchOpen = false;
+  document.getElementById('search-bar').classList.remove('open');
+  document.getElementById('search-input').value = '';
+}
+
+async function doSearch() {
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) return;
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    if (!data.length) { showToast('Location not found'); return; }
+    const { lat, lon, display_name } = data[0];
+    map.setView([parseFloat(lat), parseFloat(lon)], 14);
+    const shortName = display_name.split(',').slice(0,2).join(',').trim();
+    showToast(`Showing courts near ${shortName}`);
+    closeSearch();
+  } catch {
+    showToast('Search failed — check connection');
+  }
+}
+
+document.getElementById('search-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+  if (e.key === 'Escape') closeSearch();
+});
+
+// ── TAB NAVIGATION ─────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`screen-${tab}`).classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  if (tab === 'favorites') { expireRuns(); renderFavorites(); }
+  if (tab === 'profile')   { updateProfileScreen(); }
+  if (tab === 'map')       { setTimeout(() => map.invalidateSize(), 200); }
+}
+
+// ── TOAST ──────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── REVERSE GEOCODING (F1) ─────────────────────
+async function resolveCourtNames(courts) {
+  // Only resolve courts that still have the generic name and no cached result
+  const toResolve = courts.filter(c =>
+    (c.name === 'Basketball Court') && !getGeoName(c.id)
+  );
+  if (!toResolve.length) return;
+
+  const BATCH = 5;
+  for (let i = 0; i < toResolve.length; i += BATCH) {
+    const batch = toResolve.slice(i, i + BATCH);
+    await Promise.all(batch.map(async court => {
+      try {
+        const r = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${court.lat}&lon=${court.lng}&format=json`,
+          { headers: { 'Accept-Language': 'en' } }
+        );
+        const d = await r.json();
+        const a = d.address || {};
+        let suffix = '';
+        if (a.neighbourhood)          suffix = a.neighbourhood;
+        else if (a.suburb)            suffix = a.suburb;
+        else if (a.road)              suffix = a.road;
+        else if (a.city || a.town)    suffix = a.city || a.town;
+        const resolved = suffix ? `Basketball Court · ${suffix}` : 'Basketball Court';
+        setGeoName(court.id, resolved);
+        // Patch the in-memory court name so markers and sheet update live
+        court.name = resolved;
+        if (markers[court.id]) markers[court.id].setIcon(makeIcon(court));
+        // If this court's sheet is currently open, refresh the name
+        if (activeCourtId === court.id) {
+          document.getElementById('sheet-court-name').textContent = resolved;
+        }
+      } catch { /* skip on rate-limit or network error */ }
+    }));
+    if (i + BATCH < toResolve.length) await new Promise(r => setTimeout(r, 500));
+  }
+}
+
+// Apply cached geo-names to a courts array (called right after loading from cache or Overpass)
+function applyCachedGeoNames(courts) {
+  courts.forEach(c => {
+    if (c.name === 'Basketball Court') {
+      const cached = getGeoName(c.id);
+      if (cached) c.name = cached;
+    }
+  });
+}
+
+// ── COURT VERIFICATION (F2) ────────────────────
+function voteVerify(isYes) {
+  if (!activeCourtId) return;
+  const votes = getVotes(activeCourtId);
+  if (votes.voted) return;
+  if (isYes) {
+    votes.yes++;
+    votes.voted = true;
+    setVotes(activeCourtId, votes);
+    document.getElementById('sheet-verify').style.display = 'none';
+    showToast('Thanks for helping! 🙏');
+  } else {
+    votes.no++;
+    votes.voted = true;
+    setVotes(activeCourtId, votes);
+    showToast('Thanks for helping! 🙏');
+    if (votes.no >= 2) {
+      // Hide from map immediately
+      if (markers[activeCourtId]) {
+        map.removeLayer(markers[activeCourtId]);
+        delete markers[activeCourtId];
+      }
+      fetchedCourts = (fetchedCourts || []).filter(c => c.id !== activeCourtId);
+      closeSheet();
+      renderAllMarkers();
+    } else {
+      document.getElementById('sheet-verify').style.display = 'none';
+    }
+  }
+}
+
+// ── SPLASH SCREEN (F3) ─────────────────────────
+function showSplash() {
+  if (sessionStorage.getItem('cr_splashed')) {
+    document.getElementById('splash').style.display = 'none';
+    return;
+  }
+  sessionStorage.setItem('cr_splashed', '1');
+  const bar = document.getElementById('splash-bar');
+  // Trigger bar fill on next frame
+  requestAnimationFrame(() => { bar.style.width = '100%'; });
+  setTimeout(() => {
+    const splash = document.getElementById('splash');
+    splash.classList.add('fade-out');
+    setTimeout(() => { splash.remove(); }, 320);
+  }, 1800);
+}
+
+// ── PULL TO REFRESH (F4) ───────────────────────
+function initPullToRefresh() {
+  const mapEl = document.getElementById('map');
+  const ptr   = document.getElementById('ptr-indicator');
+  const THRESHOLD = 60;
+
+  mapEl.addEventListener('touchstart', e => {
+    if (map.getContainer().scrollTop > 0) return;
+    ptrStartY = e.touches[0].clientY;
+    ptrActive = false;
+    ptrDeltaY = 0;
+  }, { passive: true });
+
+  mapEl.addEventListener('touchmove', e => {
+    const dy = e.touches[0].clientY - ptrStartY;
+    if (dy < 10) return;
+    ptrDeltaY = Math.min(dy, 120);
+    const progress = Math.min(ptrDeltaY / THRESHOLD, 1);
+    ptr.style.transform = `translateX(-50%) translateY(${Math.min(ptrDeltaY * 0.6 - 60, 8)}px)`;
+    ptr.style.opacity   = String(progress);
+    if (ptrDeltaY >= THRESHOLD) {
+      ptr.classList.add('spinning');
+      ptrActive = true;
+    } else {
+      ptr.classList.remove('spinning');
+      ptrActive = false;
+    }
+  }, { passive: true });
+
+  mapEl.addEventListener('touchend', async () => {
+    if (!ptrActive) {
+      ptr.style.transform = 'translateX(-50%) translateY(-60px)';
+      ptr.style.opacity   = '0';
+      return;
+    }
+    ptr.classList.add('spinning');
+    // Re-fetch for current map center
+    const c = map.getCenter();
+    const key = sessionKey(c.lat, c.lng);
+    sessionFetchedKeys.delete(key); // force re-fetch
+    await fetchNearbyCourts(c.lat, c.lng);
+    expireRuns();
+    refreshMarkers();
+    showToast('Courts refreshed ✓');
+    // Slide back up
+    ptr.classList.remove('spinning');
+    ptr.style.transform = 'translateX(-50%) translateY(-60px)';
+    ptr.style.opacity   = '0';
+    ptrActive = false;
+  }, { passive: true });
+}
+
+// ── WEATHER (F5) ───────────────────────────────
+const WX_CODE = {
+  0:  ['☀️','Clear'],
+  1:  ['🌤️','Partly Cloudy'], 2: ['🌤️','Partly Cloudy'], 3: ['🌤️','Partly Cloudy'],
+  45: ['🌫️','Foggy'],        48: ['🌫️','Foggy'],
+  51: ['🌦️','Drizzle'],      53: ['🌦️','Drizzle'],      55: ['🌦️','Drizzle'],
+  61: ['🌧️','Rainy'],        63: ['🌧️','Rainy'],         65: ['🌧️','Rainy'],
+  71: ['🌨️','Snowy'],        73: ['🌨️','Snowy'],          75: ['🌨️','Snowy'],
+  80: ['🌧️','Showers'],      81: ['🌧️','Showers'],        82: ['🌧️','Showers'],
+  95: ['⛈️','Thunderstorm'],
+};
+
+async function fetchCourtWeather(courtId, lat, lng) {
+  const wxEl = document.getElementById('sheet-weather');
+  wxEl.textContent = '';
+
+  // Check cache first (30-min TTL)
+  const cached = getWeatherCache(courtId);
+  if (cached) {
+    wxEl.textContent = cached.line;
+    return;
+  }
+
+  wxEl.style.color = 'var(--muted)';
+  wxEl.textContent = 'Checking weather…';
+
+  try {
+    const res  = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true&temperature_unit=fahrenheit`);
+    const data = await res.json();
+    const cw   = data.current_weather;
+    const temp = Math.round(cw.temperature);
+    const code = cw.weathercode;
+    const [emoji, label] = WX_CODE[code] || ['🌡️', `${temp}°F`];
+    const line = `${emoji} ${temp}°F · ${label}`;
+    setWeatherCache(courtId, { line });
+    if (activeCourtId === courtId) {
+      wxEl.style.color = '';
+      wxEl.textContent = line;
+    }
+  } catch {
+    if (activeCourtId === courtId) wxEl.textContent = '';
+  }
+}
+
+// ── PROFILE PHOTO (F6) ─────────────────────────
+function pickProfilePhoto() {
+  document.getElementById('profile-photo-input').click();
+}
+
+function handleProfilePhoto(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const size   = 200;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx    = canvas.getContext('2d');
+      // Square-crop: take center square from source
+      const s = Math.min(img.width, img.height);
+      const sx = (img.width  - s) / 2;
+      const sy = (img.height - s) / 2;
+      ctx.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+      const b64 = canvas.toDataURL('image/jpeg', 0.85);
+      setProfilePhoto(b64);
+      updateProfileScreen();
+      updateActiveRunCard();
+      showToast('Profile photo saved! 📸');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── REFRESH LOOP ───────────────────────────────
+setInterval(refreshMarkers, 30000);
+
+// ── BOOT ───────────────────────────────────────
+(function boot() {
+  showSplash();
+  initTheme();
+  expireRuns();
+  const profile = getProfile();
+  if (!profile || !profile.fullName) {
+    if (profile && profile.username) document.getElementById('username-input').value = profile.username;
+    showUsernameOverlay();
+  } else {
+    requestNotifPermission();
+    updateProfileScreen();
+    checkPendingRating();
+  }
+  initMap();
+  initPullToRefresh();
+  updateActiveRunCard();
+  updateNoRunsCard();
+})();
+</script>
+</body>
+</html>
